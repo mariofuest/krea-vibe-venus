@@ -22,17 +22,31 @@ Two players each paint a fighter. An AI (Claude) looks at each drawing, redraws 
 - **Style:** retro pixel / arcade.
 
 ## Controls
-- Mouse: draw
+- Mouse: draw (colours, 2 brush sizes, eraser, clear, "Done!")
+- Space / Enter / click: continue between screens
+- `index.html?demo`: two built-in doodles fight on their own (for testing)
 
 ## Files
 - `index.html`: page and script loading order
 - `style.css`: page styling
-- `js/main.js`: game loop and wiring
+- `js/main.js`: screen flow (title, drawing, forge, intro, fight, round end, champion) and game loop
+- `js/paint.js`: drawing screen with timer
+- `js/pixelate.js`: drawing -> 32x32 pixel sprite (+ white hit-flash copy, shape facts, facing guess)
+- `js/forge.js`: drawing -> fighter description; `Game.cleanSpec` clamps any source (test mode now, Claude later)
+- `js/moves.js`: move types (melee, projectile, dash, shield, area, heal, slam) and `Game.hit`
+- `js/fighter.js`: one fighter: brain, physics, drawing
+- `js/arena.js`: stage, projectiles, effects, round clock, background
+- `js/ui.js`: text, health bars, fighter cards
+- `js/demo.js`: built-in doodles for demo mode
 - `game.json`: title and description for the workshop gallery
 
 ## Currently working on
 - (person / agent: what, which files)
 
+## Status
+- Playable in test mode (no AI): draw -> pixel fighter -> best-of-3 fight -> 10s power-up redraw for the round loser.
+- Engine tested headlessly: 400 rounds, ~89% KO, median round ~15s, no errors.
+
 ## Ideas / next steps
-- Test mode without AI (random stats) so the game also works without a key.
-- First playable version: draw → AI figure → fight.
+- `server.py` local helper + Claude forge (needs an API key in a file outside the repo).
+- Sounds, pixel font, title name.

@@ -1,0 +1,101 @@
+// The fixed menu of move types. The forge (test mode or Claude) picks types and numbers; this file makes them happen.
+// Each move has a short wind-up, then fire(fighter, enemy, arena, move) runs once.
+
+var Game = window.Game || (window.Game = {});
+
+(function () {
+  // Gap between the two bodies' edges (0 = touching).
+  function gap(a, b) {
+    return Math.abs(a.x - b.x) - (a.w + b.w) / 2;
+  }
+
+  // Deals damage with shield, defense and knockback applied. Returns the damage done.
+  Game.hit = function (attacker, target, damage, knockback, arena) {
+    if (target.hp <= 0) return 0;
+    var dir = target.x >= attacker.x ? 1 : -1;
+    if (target.shieldT > 0) { damage *= 0.2; knockback *= 0.3; }
+    damage *= 1 - target.spec.stats.defense * 0.05;
+    damage = Math.max(1, Math.round(damage));
+    target.hp = Math.max(0, target.hp - damage);
+    var push = knockback * 45 / (0.6 + target.spec.stats.weight * 0.14);
+    target.vx += dir * push;
+    if (knockback > 0) target.vy = Math.min(target.vy, -knockback * 25);
+    target.flashT = 0.12;
+    target.squashT = 0.2;
+    arena.shake = Math.min(8, arena.shake + 1 + damage / 6);
+    arena.popup("-" + damage, target.x, target.y - target.h - 6, target.shieldT > 0 ? "#8cf" : "#ff5050");
+    return damage;
+  };
+
+  Game.Moves = {
+    melee: {
+      windup: 0.18,
+      canUse: function (f, e, m) { return gap(f, e) <= m.range; },
+      fire: function (f, e, arena, m) {
+        arena.slash(f, m.range);
+        if (gap(f, e) <= m.range + 4 && Math.abs(f.y - e.y) < Math.max(f.h, e.h)) Game.hit(f, e, m.damage, m.knockback, arena);
+      }
+    },
+    projectile: {
+      windup: 0.25,
+      canUse: function (f, e, m) { return gap(f, e) <= m.range; },
+      fire: function (f, e, arena, m) {
+        arena.projectiles.push({
+          owner: f, x: f.x + f.dir * f.w / 2, y: f.y - f.h * 0.6, vx: f.dir * 220,
+          left: m.range + 40, damage: m.damage, knockback: m.knockback, color: f.mainColor
+        });
+      }
+    },
+    dash: {
+      windup: 0.2,
+      canUse: function (f, e, m) { var g = gap(f, e); return g > 15 && g <= m.range; },
+      fire: function (f, e, arena, m) {
+        f.dash = { t: 0.3, move: m, hit: false };
+        f.vx = f.dir * (m.range / 0.3 + 60);
+      }
+    },
+    shield: {
+      windup: 0.05,
+      canUse: function (f, e, m, arena) {
+        var incoming = arena.projectiles.some(function (p) { return p.owner !== f && Math.abs(p.x - f.x) < 90; });
+        return incoming || (e.action && gap(f, e) < 80);
+      },
+      fire: function (f) { f.shieldT = 1.4; }
+    },
+    area: {
+      windup: 0.3,
+      canUse: function (f, e, m) { return gap(f, e) <= m.range; },
+      fire: function (f, e, arena, m) {
+        arena.ring(f, m.range);
+        if (gap(f, e) <= m.range + 4) Game.hit(f, e, m.damage, m.knockback, arena);
+      }
+    },
+    heal: {
+      windup: 0.4,
+      canUse: function (f) { return f.hp < f.maxHp * 0.6; },
+      fire: function (f, e, arena, m) {
+        var amount = Math.round(Math.min(m.damage, f.maxHp - f.hp));
+        f.hp += amount;
+        arena.popup("+" + amount, f.x, f.y - f.h - 6, "#5f5");
+      }
+    },
+    slam: {
+      windup: 0.2,
+      canUse: function (f, e, m) { return f.onGround && gap(f, e) <= m.range * 2.5; },
+      fire: function (f, e, arena, m) {
+        f.slam = m;
+        f.vy = -380;
+        f.vx = f.dir * Math.min(260, Math.max(0, gap(f, e)) * 1.6 + 40);
+        f.onGround = false;
+      },
+      // Called by the fighter when it lands after a slam.
+      land: function (f, e, arena, m) {
+        arena.ring(f, m.range);
+        arena.shake = Math.min(8, arena.shake + 3);
+        if (gap(f, e) <= m.range && e.onGround) Game.hit(f, e, m.damage, m.knockback, arena);
+      }
+    }
+  };
+
+  Game.gap = gap;
+})();

@@ -1,0 +1,174 @@
+// One fighter: health, physics, a simple "brain" that picks moves, and drawing with wobble/squash/flash.
+
+var Game = window.Game || (window.Game = {});
+
+Game.WORLD = { W: 400, H: 300, FLOOR: 268, GRAVITY: 1000, SCALE: 2 };
+
+(function () {
+  var WORLD = Game.WORLD;
+
+  function primaryRange(spec) {
+    var best = null;
+    spec.moves.forEach(function (m) {
+      if (m.type === "heal" || m.type === "shield") return;
+      if (!best || m.damage / m.cooldown > best.damage / best.cooldown) best = m;
+    });
+    if (!best) return 20;
+    if (best.type === "projectile") return Math.min(best.range * 0.6, 160);
+    if (best.type === "slam") return best.range * 1.2;
+    return best.range * 0.7;
+  }
+
+  Game.Fighter = function (spec, pix, side, bonus) {
+    this.spec = spec;
+    this.pix = pix;
+    this.maxHp = Math.round(spec.stats.health * (bonus || 1));
+    this.hp = this.maxHp;
+    this.w = (pix.box.x1 - pix.box.x0 + 1) * WORLD.SCALE;
+    this.h = (pix.box.y1 - pix.box.y0 + 1) * WORLD.SCALE;
+    this.x = side === 0 ? 100 : WORLD.W - 100;
+    this.y = WORLD.FLOOR;
+    this.vx = 0;
+    this.vy = 0;
+    this.onGround = true;
+    this.dir = side === 0 ? 1 : -1;
+    this.walk = 30 + spec.stats.speed * 14;
+    this.cool = spec.moves.map(function () { return 0.6 + Math.random() * 0.8; });
+    this.action = null;
+    this.dash = null;
+    this.slam = null;
+    this.shieldT = 0;
+    this.flashT = 0;
+    this.squashT = 0;
+    this.retreatT = 0;
+    this.thinkT = 0;
+    this.t = Math.random() * 10;
+    this.desired = primaryRange(spec) * (spec.personality === "aggressive" ? 0.6 : 1);
+    var share = pix.colorShare;
+    this.mainColor = Object.keys(share).sort(function (a, b) { return share[b] - share[a]; })[0] || "#fff";
+  };
+
+  var P = Game.Fighter.prototype;
+
+  P.think = function (enemy, arena) {
+    var best = -1, bestScore = -1, self = this;
+    this.spec.moves.forEach(function (m, i) {
+      if (self.cool[i] > 0) return;
+      if (!Game.Moves[m.type].canUse(self, enemy, m, arena)) return;
+      var score = m.damage + Math.random() * 6;
+      if (m.type === "heal" || m.type === "shield") score += 20;
+      if (score > bestScore) { bestScore = score; best = i; }
+    });
+    if (best >= 0) {
+      var move = this.spec.moves[best];
+      this.action = { move: move, index: best, t: Game.Moves[move.type].windup };
+    }
+  };
+
+  P.update = function (dt, enemy, arena) {
+    this.t += dt;
+    this.flashT -= dt;
+    this.squashT -= dt;
+    this.shieldT -= dt;
+    this.retreatT -= dt;
+    for (var i = 0; i < this.cool.length; i++) this.cool[i] -= dt;
+
+    var alive = this.hp > 0 && enemy.hp > 0;
+    var controlled = false;
+
+    if (alive && !this.dash && !this.slam) this.dir = enemy.x >= this.x ? 1 : -1;
+
+    if (alive && this.action) {
+      this.action.t -= dt;
+      if (this.action.t <= 0) {
+        var a = this.action;
+        this.action = null;
+        this.cool[a.index] = a.move.cooldown;
+        Game.Moves[a.move.type].fire(this, enemy, arena, a.move);
+        if (this.spec.personality === "defensive" && a.move.type !== "dash") this.retreatT = 0.5;
+      }
+    } else if (alive && !this.dash && !this.slam) {
+      this.thinkT -= dt;
+      if (this.thinkT <= 0) {
+        this.thinkT = 0.1;
+        this.think(enemy, arena);
+      }
+    }
+
+    // Walking toward the preferred distance (only when not stunned, attacking or flying).
+    if (alive && !this.action && !this.dash && !this.slam && this.squashT <= 0 && this.onGround) {
+      var g = Game.gap(this, enemy), target = 0;
+      if (this.retreatT > 0) target = -this.dir * this.walk;
+      else if (g > this.desired + 8) target = this.dir * this.walk;
+      else if (g < this.desired - 20) target = -this.dir * this.walk * 0.6;
+      var p = this.spec.personality;
+      if (p === "chaotic" && Math.random() < dt * 1.5) this.retreatT = 0.4;
+      if ((p === "tricky" ? 0.8 : 0.12) * dt > Math.random()) { this.vy = -320; this.onGround = false; }
+      this.vx += (target - this.vx) * Math.min(1, dt * 10);
+      controlled = true;
+    }
+
+    // Dash: hits once on contact.
+    if (this.dash) {
+      this.dash.t -= dt;
+      if (!this.dash.hit && Game.gap(this, enemy) <= 2) {
+        this.dash.hit = true;
+        Game.hit(this, enemy, this.dash.move.damage, this.dash.move.knockback, arena);
+        this.vx *= -0.3;
+      }
+      if (this.dash.t <= 0) this.dash = null;
+    }
+
+    // Physics.
+    this.vy += WORLD.GRAVITY * dt;
+    this.x += this.vx * dt;
+    this.y += this.vy * dt;
+    if (this.y >= WORLD.FLOOR) {
+      this.y = WORLD.FLOOR;
+      this.vy = 0;
+      if (!this.onGround && this.slam) {
+        var m = this.slam;
+        this.slam = null;
+        Game.Moves.slam.land(this, enemy, arena, m);
+      }
+      this.onGround = true;
+    }
+    if (this.onGround && !controlled && !this.dash) this.vx *= Math.max(0, 1 - dt * 8);
+    var half = this.w / 2 + 4;
+    if (this.x < half) { this.x = half; this.vx = Math.abs(this.vx) * 0.3; }
+    if (this.x > WORLD.W - half) { this.x = WORLD.W - half; this.vx = -Math.abs(this.vx) * 0.3; }
+  };
+
+  P.draw = function (ctx) {
+    var box = this.pix.box;
+    var bw = box.x1 - box.x0 + 1, bh = box.y1 - box.y0 + 1;
+    var ko = this.hp <= 0;
+    var moving = this.onGround && Math.abs(this.vx) > 10;
+    var bob = ko ? 0 : (moving ? Math.abs(Math.sin(this.t * 12)) * 3 : Math.sin(this.t * 3));
+    var sq = Math.max(0, this.squashT) / 0.2;
+    var lean = 0;
+    if (this.action) lean = -0.15 * this.dir;
+    if (this.dash) lean = 0.25 * this.dir;
+    if (ko) lean = -Math.PI / 2 * this.dir;
+    var mirror = (this.spec.facing === "right" ? 1 : -1) === this.dir ? 1 : -1;
+
+    // Shadow.
+    ctx.fillStyle = "rgba(0,0,0,0.35)";
+    ctx.fillRect(Math.round(this.x - this.w / 2), WORLD.FLOOR, Math.round(this.w), 3);
+
+    ctx.save();
+    ctx.translate(Math.round(this.x), Math.round(this.y - bob));
+    ctx.rotate(lean);
+    ctx.scale((1 + sq * 0.2) * mirror, 1 - sq * 0.25);
+    ctx.drawImage(this.flashT > 0 ? this.pix.flash : this.pix.sprite, box.x0, box.y0, bw, bh, -this.w / 2, -this.h, this.w, this.h);
+    ctx.restore();
+
+    if (this.shieldT > 0) {
+      ctx.strokeStyle = "rgba(140,200,255,0.8)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(this.x, this.y - this.h / 2, this.w / 2 + 8, this.h / 2 + 8, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  };
+})();

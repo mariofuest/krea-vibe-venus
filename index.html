@@ -7,10 +7,31 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <canvas id="game" width="800" height="600"></canvas>
-  <p class="hint">Arrow keys to move. <a href="https://mariofuest.github.io/krea-vibe/">All games</a></p>
+  <div id="stage">
+    <canvas id="game" width="400" height="300"></canvas>
+
+    <!-- Drawing screen, shown on top of the game canvas while a player draws. -->
+    <div id="paint" class="hidden">
+      <div id="paint-head">
+        <span id="paint-title"></span>
+        <span id="paint-timer"></span>
+      </div>
+      <canvas id="paint-canvas" width="320" height="320"></canvas>
+      <div id="paint-tools"></div>
+      <button id="paint-done">Done!</button>
+    </div>
+  </div>
+  <p class="hint">Draw with the mouse. Space / click to continue. <a href="https://mariofuest.github.io/krea-vibe/">All games</a></p>
 
   <!-- Open with Live Server. Load order matters: libraries and helpers first, main.js last. -->
+  <script src="js/pixelate.js"></script>
+  <script src="js/paint.js"></script>
+  <script src="js/forge.js"></script>
+  <script src="js/moves.js"></script>
+  <script src="js/fighter.js"></script>
+  <script src="js/arena.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/demo.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>
