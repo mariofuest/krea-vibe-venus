@@ -12,11 +12,13 @@ Two players each paint a fighter. An AI (Claude) looks at each drawing, redraws 
 ## Design decisions
 - **Players:** one screen, take turns (P1 draws, then P2, then the fight).
 - **Drawing:** simple paint tool (a few brushes, ~6 colours, eraser), 60-second timer.
-- **AI:** Claude (Anthropic API). The player types in the API key when the game starts. It's kept in the browser only, never in the repo.
-- **What the AI does:** it guesses everything from the drawing alone (no weapon picker) and redraws it as a pixel-art figure (Claude returns a pixel grid, the game draws it). It plans the stats and moves *before* the fight, and the game then animates the fight without calling the AI again.
-- **Balance:** the AI judges freely. No fixed stat budget.
-- **Fight:** pure watching, no player input. Side-view stage with floor, gravity, knockback and projectiles.
-- **Match:** best of 3, 30-second rounds. When time runs out, more health wins. The round loser gets 10 extra seconds to add to their drawing (the AI then re-reads it).
+- **AI:** Claude (Anthropic API), reached through a small local Python helper (`server.py`) that serves the game and makes the Claude calls. The API key lives in a file outside the repo, never in the browser or git. Without the helper (Live Server, GitHub Pages), the game falls back to test mode.
+- **Pixel art:** the game itself turns the drawing into a 32×32 sprite (crop to the ink, then the most common colour per cell). Tested and looks like the drawing. Claude does NOT draw pixels.
+- **What the AI does:** it guesses everything from the drawing alone (no weapon picker): name, taunt, which way the figure faces, stats, personality and moves (from a fixed menu of move types). One call per fighter, before the fight. P1's call runs while P2 draws.
+- **Test mode (no AI):** stats from shape/colour; facing guessed from the side with the longer sticking-out part.
+- **Balance:** the AI judges fully freely. The game only clamps values so nothing breaks. (Sim test: ~19% of fights end in under 5s; accepted.)
+- **Fight:** pure watching, no player input. Side-view stage with floor, gravity, knockback and projectiles. Internal resolution 400×300, shown at 2× (800×600).
+- **Match:** best of 3, 30-second rounds. When time runs out, more health wins. The round loser gets 10 extra seconds to add to their drawing: the sprite updates instantly, stats are kept plus a small fixed bonus (no new AI call).
 - **Style:** retro pixel / arcade.
 
 ## Controls
