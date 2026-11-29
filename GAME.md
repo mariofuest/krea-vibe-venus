@@ -67,3 +67,12 @@ Two players each paint a fighter. An AI (Claude) looks at each drawing, redraws 
 
 ## Ideas / next steps
 - Sounds, pixel font, title name.
+
+## In progress: puppet animation (decided 2026-11-29, not finished)
+- Goal: more animation, faster forge. Claude (Sonnet, one call) draws each fighter ONCE, cut into parts on a fixed skeleton; the game animates the parts.
+- Done: `js/rig_templates.js` (skeletons for biped, quadruped, blob, flyer; not loaded yet, game unchanged).
+- Still to do:
+  1. `server.py`: one-call forge with `--model sonnet`, returns `parts` (SVG per part) + moves with a `style` (slash, overhead, thrust, shoot, punch, kick, spin, headbutt, stomp, whip, bite, tailwhip, cast, wingbeat, bodyslam).
+  2. `js/rig.js`: render parts, compute part matrices from pivots, plant feet on the ground, procedural animations (idle, walk, jump, block, hurt, KO fall, victory, taunt + weapon-specific attacks).
+  3. Fighter/arena: weapon trails, dash afterimages, camera zoom on big hits, squash and stretch, muzzle flash; animated previews on the forge screen and intro cards.
+  4. Re-forge the knight and elephant demo fighters as puppets; measure the forge time.
