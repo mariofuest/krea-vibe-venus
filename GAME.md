@@ -21,6 +21,15 @@ Two players each paint a fighter. An AI (Claude) looks at each drawing, redraws 
 - **Match:** best of 3, 30-second rounds. When time runs out, more health wins. The round loser gets 10 extra seconds to add to their drawing: the sprite updates instantly, stats are kept plus a small fixed bonus (no new AI call).
 - **Style:** retro pixel / arcade.
 
+### Update: AI-made fighters (decided, not built yet)
+- Claude interprets the drawing loosely (e.g. "knight with sword and shield", "elephant") and turns it into a cool old-school arcade fighting-game character, not a faithful copy.
+- Claude draws **6+ poses** per fighter: stand, 2 walk frames, wind-up, strike, block/hurt (and KO). Weapons are really used in the poses: swords slash, shields block, guns fire, trunks swing.
+- 4 body types: two-legged, four-legged, blob/other, flying. Claude picks the closest one.
+- Held items get actions (sword, shield, gun, staff, ...).
+- Claude sets the real size (mouse tiny, human normal, elephant ~2x, capped to fit the stage). Bigger means more health, a bigger target, and slower.
+- Claude is reached through the local helper using the Claude Code login on this machine (no API key).
+- P1's fighter is forged while P2 draws. If a pose fails, the plain pixelated drawing is used.
+
 ## Controls
 - Mouse: draw (colours, 2 brush sizes, eraser, clear, "Done!")
 - Space / Enter / click: continue between screens
