@@ -109,15 +109,32 @@ var Game = window.Game || (window.Game = {});
   });
   canvas.addEventListener("click", advance);
 
-  // Demo mode (index.html?demo): two built-in doodles fight on their own. Handy for testing.
+  // Demo modes: fighters battle on their own, handy for testing.
+  // index.html?demo          -> the two Claude-forged fighters with poses
+  // index.html?demo=doodles  -> two built-in doodles in test mode
+  var restartDemo = null;
   Game.startDemo = function (d0, d1) {
     autoplay = true;
+    restartDemo = function () { Game.startDemo(d0, d1); };
     players = [newPlayer(0), newPlayer(1)];
     round = 1;
     setDrawing(players[0], d0);
     setDrawing(players[1], d1);
     forge(players[0]);
     forge(players[1]);
+    waitForForge();
+  };
+  Game.startForgedDemo = function (specs) {
+    autoplay = true;
+    restartDemo = function () { Game.startForgedDemo(specs); };
+    players = [newPlayer(0), newPlayer(1)];
+    round = 1;
+    players.forEach(function (p, i) {
+      p.forge = Game.posePix(specs[i]).then(function (pix) {
+        p.pix = pix;
+        p.spec = Game.cleanSpec(specs[i], pix);
+      });
+    });
     waitForForge();
   };
 
@@ -133,7 +150,7 @@ var Game = window.Game || (window.Game = {});
     }
     if (autoplay && state === "intro" && stateT > 1.5) startRound();
     if (autoplay && state === "roundEnd" && stateT > 2.5) afterRound();
-    if (autoplay && state === "matchEnd" && stateT > 4) Game.startDemo(players[0].drawing, players[1].drawing);
+    if (autoplay && state === "matchEnd" && stateT > 4) restartDemo();
     if (state === "roundEnd" && stateT > 4) afterRound();
   }
 
@@ -193,5 +210,6 @@ var Game = window.Game || (window.Game = {});
   }
   requestAnimationFrame(loop);
 
-  if (/[?&]demo/.test(location.search)) Game.startDemo.apply(null, Game.demoDrawings());
+  if (/[?&]demo=doodles/.test(location.search)) Game.startDemo.apply(null, Game.demoDrawings());
+  else if (/[?&]demo/.test(location.search)) Game.startForgedDemo(Game.DEMO_FIGHTERS);
 })();

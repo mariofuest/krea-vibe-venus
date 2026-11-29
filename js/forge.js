@@ -7,6 +7,17 @@ var Game = window.Game || (window.Game = {});
 (function () {
   var MOVE_TYPES = ["melee", "projectile", "dash", "shield", "area", "heal", "slam"];
   var PERSONALITIES = ["aggressive", "defensive", "tricky", "chaotic"];
+  var POSE_NAMES = ["idle", "walk1", "walk2", "windup", "strike", "block", "hurt"];
+  // Used when the forge names a move but leaves out its numbers.
+  var MOVE_DEFAULTS = {
+    melee: { damage: 12, range: 28, cooldown: 1.2, knockback: 4 },
+    projectile: { damage: 9, range: 200, cooldown: 1.6, knockback: 2 },
+    dash: { damage: 12, range: 120, cooldown: 4, knockback: 6 },
+    shield: { damage: 1, range: 10, cooldown: 5, knockback: 0 },
+    area: { damage: 10, range: 50, cooldown: 4, knockback: 5 },
+    heal: { damage: 15, range: 10, cooldown: 8, knockback: 0 },
+    slam: { damage: 16, range: 60, cooldown: 5, knockback: 7 }
+  };
 
   function clamp(v, lo, hi, def) {
     v = Number(v);
@@ -25,18 +36,22 @@ var Game = window.Game || (window.Game = {});
     var moves = (Array.isArray(s.moves) ? s.moves : []).filter(function (m) {
       return m && MOVE_TYPES.indexOf(m.type) >= 0;
     }).slice(0, 3).map(function (m) {
+      var d = MOVE_DEFAULTS[m.type];
       return {
         name: text(m.name, m.type, 20),
         type: m.type,
-        damage: clamp(m.damage, 1, 40, 8),
-        range: clamp(m.range, 10, 250, 30),
-        cooldown: clamp(m.cooldown, 0.3, 6, 1.5),
-        knockback: clamp(m.knockback, 0, 10, 3)
+        pose: POSE_NAMES.indexOf(m.pose) >= 0 ? m.pose : "strike",
+        damage: clamp(m.damage, 1, 40, d.damage),
+        range: clamp(m.range, 10, 250, d.range),
+        cooldown: clamp(m.cooldown, 0.3, 6, d.cooldown),
+        knockback: clamp(m.knockback, 0, 10, d.knockback)
       };
     });
     if (!moves.length) moves.push({ name: "Bonk", type: "melee", damage: 8, range: 24, cooldown: 1.2, knockback: 3 });
     return {
       name: text(s.name, "Nameless", 24),
+      what: text(s.what, "", 80),
+      size: clamp(s.size, 0.3, 2.2, 1),
       taunt: text(s.taunt, "...", 80),
       facing: s.facing === "left" ? "left" : (s.facing === "right" ? "right" : (pix ? pix.facing : "right")),
       personality: PERSONALITIES.indexOf(s.personality) >= 0 ? s.personality : "chaotic",

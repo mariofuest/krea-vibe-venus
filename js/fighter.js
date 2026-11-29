@@ -24,8 +24,9 @@ Game.WORLD = { W: 400, H: 300, FLOOR: 268, GRAVITY: 1000, SCALE: 2 };
     this.pix = pix;
     this.maxHp = Math.round(spec.stats.health * (bonus || 1));
     this.hp = this.maxHp;
-    this.w = (pix.box.x1 - pix.box.x0 + 1) * WORLD.SCALE;
-    this.h = (pix.box.y1 - pix.box.y0 + 1) * WORLD.SCALE;
+    var scale = pix.scale || WORLD.SCALE;
+    this.w = (pix.box.x1 - pix.box.x0 + 1) * scale;
+    this.h = (pix.box.y1 - pix.box.y0 + 1) * scale;
     this.x = side === 0 ? 100 : WORLD.W - 100;
     this.y = WORLD.FLOOR;
     this.vx = 0;
@@ -38,6 +39,8 @@ Game.WORLD = { W: 400, H: 300, FLOOR: 268, GRAVITY: 1000, SCALE: 2 };
     this.dash = null;
     this.slam = null;
     this.shieldT = 0;
+    this.strikeT = 0;
+    this.strikePose = "strike";
     this.flashT = 0;
     this.squashT = 0;
     this.retreatT = 0;
@@ -70,6 +73,7 @@ Game.WORLD = { W: 400, H: 300, FLOOR: 268, GRAVITY: 1000, SCALE: 2 };
     this.flashT -= dt;
     this.squashT -= dt;
     this.shieldT -= dt;
+    this.strikeT -= dt;
     this.retreatT -= dt;
     for (var i = 0; i < this.cool.length; i++) this.cool[i] -= dt;
 
@@ -84,6 +88,8 @@ Game.WORLD = { W: 400, H: 300, FLOOR: 268, GRAVITY: 1000, SCALE: 2 };
         var a = this.action;
         this.action = null;
         this.cool[a.index] = a.move.cooldown;
+        this.strikeT = 0.3;
+        this.strikePose = a.move.pose || "strike";
         Game.Moves[a.move.type].fire(this, enemy, arena, a.move);
         if (this.spec.personality === "defensive" && a.move.type !== "dash") this.retreatT = 0.5;
       }
@@ -139,7 +145,41 @@ Game.WORLD = { W: 400, H: 300, FLOOR: 268, GRAVITY: 1000, SCALE: 2 };
     if (this.x > WORLD.W - half) { this.x = WORLD.W - half; this.vx = -Math.abs(this.vx) * 0.3; }
   };
 
+  // Which AI-drawn pose fits what the fighter is doing right now.
+  P.poseName = function () {
+    var poses = this.pix.poses, want;
+    if (this.hp <= 0 || this.squashT > 0) want = "hurt";
+    else if (this.shieldT > 0) want = "block";
+    else if (this.strikeT > 0 || this.dash || this.slam) want = this.strikePose === "idle" ? "strike" : this.strikePose;
+    else if (this.action) want = this.action.move.type === "shield" ? "block" : "windup";
+    else if (Math.abs(this.vx) > 10 && this.onGround) want = Math.floor(this.t * 6) % 2 ? "walk1" : "walk2";
+    else want = "idle";
+    return poses[want] ? want : "idle";
+  };
+
+  P.drawPosed = function (ctx) {
+    var R = this.pix.R, pose = this.pix.poses[this.poseName()];
+    var ko = this.hp <= 0;
+    var bob = ko || this.action ? 0 : Math.sin(this.t * 4) * 1;
+    ctx.fillStyle = "rgba(0,0,0,0.35)";
+    ctx.fillRect(Math.round(this.x - this.w / 2), WORLD.FLOOR, Math.round(this.w), 3);
+    ctx.save();
+    ctx.translate(Math.round(this.x), Math.round(this.y - bob));
+    if (ko) ctx.rotate(-Math.PI / 2 * this.dir);
+    ctx.scale(this.dir, 1);
+    ctx.drawImage(this.flashT > 0 ? pose.flash : pose.img, -R / 2, -R * 94 / 96, R, R);
+    ctx.restore();
+    if (this.shieldT > 0) {
+      ctx.strokeStyle = "rgba(140,200,255,0.6)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(this.x, this.y - this.h / 2, this.w / 2 + 6, this.h / 2 + 6, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  };
+
   P.draw = function (ctx) {
+    if (this.pix.posed) return this.drawPosed(ctx);
     var box = this.pix.box;
     var bw = box.x1 - box.x0 + 1, bh = box.y1 - box.y0 + 1;
     var ko = this.hp <= 0;
