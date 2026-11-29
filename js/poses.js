@@ -59,6 +59,8 @@ var Game = window.Game || (window.Game = {});
     return { box: box, colorShare: share };
   }
 
+  Game.loadSvg = loadSvg;
+
   Game.posePix = function (spec) {
     var size = Math.max(0.3, Math.min(2.2, Number(spec.size) || 1));
     var R = Math.round(96 * HUMAN_HEIGHT / 96 * size);

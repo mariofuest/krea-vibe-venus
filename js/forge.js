@@ -119,8 +119,70 @@ var Game = window.Game || (window.Game = {});
     };
   }
 
-  // Returns a Promise so the Claude version can drop in without changing the callers.
-  Game.forge = function (pix) {
-    return Promise.resolve(Game.cleanSpec(offlineSpec(pix), pix));
+  // ---- Claude forge, through the local helper (server.py) ----
+
+  // Is the helper running? Checked once at start-up; without it the game stays in test mode.
+  Game.claudeReady = fetch("api/health", { cache: "no-store" })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (j) { Game.claudeOn = !!(j && j.ok); return Game.claudeOn; })
+    .catch(function () { Game.claudeOn = false; return false; });
+
+  function drawingPng(drawing) {
+    var c = document.createElement("canvas");
+    c.width = drawing.width;
+    c.height = drawing.height;
+    var g = c.getContext("2d");
+    g.fillStyle = "#fff";
+    g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(drawing, 0, 0);
+    return c.toDataURL("image/png");
+  }
+
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  // Sends the drawing to Claude and polls until all poses are drawn.
+  // progress (an object the forge screen reads) gets: status, spec, poses (SVG strings as they arrive).
+  function claudeForge(drawing, progress) {
+    return fetch("api/forge", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ image: drawingPng(drawing) })
+    }).then(function (r) { return r.json(); }).then(function (job) {
+      if (!job.id) throw new Error(job.error || "forge refused");
+      function poll() {
+        return fetch("api/forge/" + job.id, { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (st) {
+          progress.status = st.status;
+          progress.spec = st.spec;
+          progress.poses = st.poses || {};
+          if (st.status === "error") throw new Error(st.error);
+          if (st.status === "done") return st;
+          return wait(1000).then(poll);
+        });
+      }
+      return poll();
+    }).then(function (st) {
+      var raw = st.spec;
+      raw.poses = st.poses;
+      raw.facing = "right";
+      return Game.posePix(raw).then(function (posed) {
+        if (!posed) throw new Error("poses could not be drawn");
+        return { spec: Game.cleanSpec(raw, posed), pix: posed };
+      });
+    });
+  }
+
+  // Returns a Promise of { spec, pix }. Uses Claude when the helper runs, otherwise (or if Claude fails) test mode.
+  Game.forge = function (pix, drawing, progress) {
+    progress = progress || {};
+    var offline = function () { return { spec: Game.cleanSpec(offlineSpec(pix), pix), pix: pix }; };
+    return Game.claudeReady.then(function (on) {
+      if (!on || !drawing) return offline();
+      progress.claude = true;
+      return claudeForge(drawing, progress).catch(function (e) {
+        console.warn("Claude forge failed, using test mode:", e);
+        progress.failed = true;
+        return offline();
+      });
+    });
   };
 })();

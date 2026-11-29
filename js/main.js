@@ -19,6 +19,7 @@ var Game = window.Game || (window.Game = {});
   var state = "title", stateT = 0;
   var players = [], arena = null, round = 1, lastResult = null, acc = 0;
   var autoplay = false; // demo mode: no input needed
+  var powerUp = null;   // player who powered up after losing a round (shown on the intro screen)
 
   function setState(s) { state = s; stateT = 0; }
 
@@ -32,7 +33,11 @@ var Game = window.Game || (window.Game = {});
   }
 
   function forge(p) {
-    p.forge = Game.forge(p.pix).then(function (spec) { p.spec = spec; });
+    p.progress = { startedAt: performance.now() };
+    p.forge = Game.forge(p.pix, p.drawing, p.progress).then(function (r) {
+      p.spec = r.spec;
+      p.pix = r.pix;
+    });
   }
 
   function startMatch() {
@@ -60,6 +65,7 @@ var Game = window.Game || (window.Game = {});
   }
 
   function startRound() {
+    powerUp = null;
     arena = new Game.Arena(
       new Game.Fighter(players[0].spec, players[0].pix, 0, players[0].bonus),
       new Game.Fighter(players[1].spec, players[1].pix, 1, players[1].bonus),
@@ -80,6 +86,12 @@ var Game = window.Game || (window.Game = {});
     round++;
     var loser = lastResult.winner >= 0 ? players[1 - lastResult.winner] : null;
     if (!loser || autoplay) return setState("intro");
+    // Claude-forged fighters keep their poses: the loser powers up without redrawing (no new forge wait).
+    if (loser.pix.posed) {
+      loser.bonus *= REDRAW_BONUS;
+      powerUp = loser;
+      return setState("intro");
+    }
     setState("drawing");
     Game.Paint.open({
       title: loser.label + ": " + REDRAW_SECONDS + "s to power up!",
@@ -170,21 +182,22 @@ var Game = window.Game || (window.Game = {});
       T(ctx, "The forge brings them to life.", cx, 156, 11, "#fff", "center");
       T(ctx, "Then they battle - best of 3!", cx, 172, 11, "#fff", "center");
       if (Math.floor(stateT * 2) % 2 === 0) T(ctx, "Press SPACE or click to start", cx, 220, 12, "#4fc3ff", "center");
-      T(ctx, "Test mode (no AI)", cx, 280, 9, "#888", "center");
+      if (Game.claudeOn) T(ctx, "Claude forge: ON", cx, 280, 9, "#5f5", "center");
+      else T(ctx, "Test mode (no AI) - start with: python3 server.py", cx, 280, 9, "#888", "center");
     } else if (state === "forging") {
       stars();
-      T(ctx, "The forge is heating up" + ".".repeat(1 + Math.floor(stateT * 3) % 3), cx, 150, 14, "#ffd23f", "center");
+      Game.UI.forgeScreen(ctx, players, stateT);
     } else if (state === "intro") {
       stars();
       Game.UI.card(ctx, players[0], 10, 0);
       Game.UI.card(ctx, players[1], WORLD.W - 190, 1);
       T(ctx, "ROUND " + round, cx, 20, 16, "#ffd23f", "center");
       T(ctx, "VS", cx, 150, 20, "#fff", "center");
+      if (powerUp) T(ctx, powerUp.label + " POWERS UP! +15% HP", cx, 278, 11, "#5f5", "center");
       if (!autoplay && Math.floor(stateT * 2) % 2 === 0) T(ctx, "SPACE to fight!", cx, 288, 11, "#4fc3ff", "center");
     } else if (state === "fight" || state === "roundEnd") {
       arena.draw(ctx);
       Game.UI.hud(ctx, arena, players);
-      if (state === "fight" && stateT < 1) T(ctx, "FIGHT!", cx, 120, 30, "#ffd23f", "center");
       if (state === "roundEnd") {
         T(ctx, lastResult.ko ? "K.O.!" : "TIME!", cx, 100, 30, "#ff5050", "center");
         T(ctx, lastResult.winner < 0 ? "Draw!" : arena.fighters[lastResult.winner].spec.name + " wins the round", cx, 135, 13, "#fff", "center");

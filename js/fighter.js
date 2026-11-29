@@ -130,6 +130,7 @@ Game.WORLD = { W: 400, H: 300, FLOOR: 268, GRAVITY: 1000, SCALE: 2 };
     this.x += this.vx * dt;
     this.y += this.vy * dt;
     if (this.y >= WORLD.FLOOR) {
+      if (!this.onGround && this.vy > 250) arena.dust(this.x, this.w);
       this.y = WORLD.FLOOR;
       this.vy = 0;
       if (!this.onGround && this.slam) {

@@ -22,7 +22,10 @@ var Game = window.Game || (window.Game = {});
     if (knockback > 0) target.vy = Math.min(target.vy, -knockback * 25);
     target.flashT = 0.12;
     target.squashT = 0.2;
-    arena.shake = Math.min(8, arena.shake + 1 + damage / 6);
+    arena.shake = Math.min(10, arena.shake + 1 + damage / 5);
+    arena.hitstop = Math.max(arena.hitstop, 0.04 + damage / 300);
+    arena.burst(target.x - dir * target.w * 0.3, target.y - target.h * 0.55, attacker.mainColor, 6 + Math.round(damage / 2));
+    if (damage >= 15) arena.flash = 0.08;
     arena.popup("-" + damage, target.x, target.y - target.h - 6, target.shieldT > 0 ? "#8cf" : "#ff5050");
     return damage;
   };
@@ -32,6 +35,7 @@ var Game = window.Game || (window.Game = {});
       windup: 0.18,
       canUse: function (f, e, m) { return gap(f, e) <= m.range; },
       fire: function (f, e, arena, m) {
+        f.vx += f.dir * 90; // lunge into the swing
         arena.slash(f, m.range);
         if (gap(f, e) <= m.range + 4 && Math.abs(f.y - e.y) < Math.max(f.h, e.h)) Game.hit(f, e, m.damage, m.knockback, arena);
       }

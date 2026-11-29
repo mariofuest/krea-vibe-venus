@@ -30,6 +30,12 @@ Two players each paint a fighter. An AI (Claude) looks at each drawing, redraws 
 - Claude is reached through the local helper using the Claude Code login on this machine (no API key).
 - P1's fighter is forged while P2 draws. If a pose fails, the plain pixelated drawing is used.
 
+## How to play with the Claude forge
+- In a terminal in this folder: `python3 server.py`, then open http://localhost:8000
+- Needs Claude Code installed and logged in on this computer. Each fighter takes ~1.5-2 min (P1's forge runs while P2 draws).
+- Live Server / GitHub Pages still work, but in test mode (no AI).
+- With Claude fighters, the round loser powers up (+15% HP) without redrawing (no second forge wait).
+
 ## Controls
 - Mouse: draw (colours, 2 brush sizes, eraser, clear, "Done!")
 - Space / Enter / click: continue between screens
@@ -46,7 +52,10 @@ Two players each paint a fighter. An AI (Claude) looks at each drawing, redraws 
 - `js/fighter.js`: one fighter: brain, physics, drawing
 - `js/arena.js`: stage, projectiles, effects, round clock, background
 - `js/ui.js`: text, health bars, fighter cards
-- `js/demo.js`: built-in doodles for demo mode
+- `js/demo.js`: built-in doodles for demo mode (`?demo=doodles`)
+- `js/demo_fighters.js`: two Claude-forged fighters with poses (`?demo`)
+- `js/poses.js`: turns the AI's SVG poses into sprites
+- `server.py`: local helper: serves the game and forges fighters with Claude (design + idle pose, then 6 poses in parallel)
 - `game.json`: title and description for the workshop gallery
 
 ## Currently working on
@@ -57,5 +66,4 @@ Two players each paint a fighter. An AI (Claude) looks at each drawing, redraws 
 - Engine tested headlessly: 400 rounds, ~89% KO, median round ~15s, no errors.
 
 ## Ideas / next steps
-- `server.py` local helper + Claude forge (needs an API key in a file outside the repo).
 - Sounds, pixel font, title name.

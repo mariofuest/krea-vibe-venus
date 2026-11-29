@@ -59,6 +59,11 @@ var Game = window.Game || (window.Game = {});
     this.shake = 0;
     this.endT = null;
     this.result = null;
+    this.particles = [];
+    this.hitstop = 0;  // short freeze on impact
+    this.flash = 0;    // white screen flash on big hits
+    this.slow = 1;     // < 1 during the knockout slow-motion
+    this.introT = 1.4; // "READY? FIGHT!" before anyone moves
   };
 
   var A = Game.Arena.prototype;
@@ -72,12 +77,37 @@ var Game = window.Game || (window.Game = {});
   A.ring = function (f, range) {
     this.effects.push({ kind: "ring", x: f.x, y: f.y - f.h / 2, r: f.w / 2 + range, color: f.mainColor, t: 0.3 });
   };
+  A.burst = function (x, y, color, n) {
+    for (var i = 0; i < n; i++) {
+      var a = Math.random() * Math.PI * 2, sp = 60 + Math.random() * 160;
+      this.particles.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 60, t: 0.3 + Math.random() * 0.3,
+        color: i % 3 === 0 ? "#fff" : (i % 3 === 1 ? "#ffd23f" : color), size: 2 + (i % 2) });
+    }
+  };
+  A.dust = function (x, w) {
+    for (var i = 0; i < 8; i++) {
+      var side = i % 2 ? 1 : -1;
+      this.particles.push({ x: x + side * w * 0.3, y: WORLD.FLOOR - 2, vx: side * (30 + Math.random() * 60), vy: -20 - Math.random() * 30,
+        t: 0.4 + Math.random() * 0.2, color: "#b89878", size: 3, dust: true });
+    }
+  };
   A.announce = function (text) {
     this.effects.push({ kind: "announce", text: text, t: 0.9 });
   };
 
   A.update = function (dt) {
     var f = this.fighters;
+    this.flash = Math.max(0, this.flash - dt);
+    if (this.hitstop > 0) { this.hitstop -= dt; return null; }
+    if (this.introT > 0) { this.introT -= dt; return null; }
+    dt *= this.slow;
+    this.particles = this.particles.filter(function (p) {
+      p.t -= dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += (p.dust ? 0 : 500) * dt;
+      return p.t > 0;
+    });
     if (!this.endT) this.time = Math.max(0, this.time - dt);
     for (var i = 0; i < 2; i++) {
       var before = f[i].action;
@@ -122,7 +152,10 @@ var Game = window.Game || (window.Game = {});
         var r0 = f[0].hp / f[0].maxHp, r1 = f[1].hp / f[1].maxHp;
         this.result = { winner: Math.abs(r0 - r1) < 0.005 ? -1 : (r0 > r1 ? 0 : 1), ko: false };
       }
-      if (this.result) this.endT = 1.5;
+      if (this.result) {
+        this.endT = 1.5;
+        if (this.result.ko) { this.slow = 0.3; this.shake = 10; this.flash = 0.15; }
+      }
     } else {
       this.endT -= dt;
       if (this.endT <= 0) return this.result;
@@ -146,6 +179,13 @@ var Game = window.Game || (window.Game = {});
       ctx.fillRect(Math.round(p.x) - 2, Math.round(p.y) - 1, 4, 2);
     });
 
+    this.particles.forEach(function (p) {
+      ctx.fillStyle = p.color;
+      ctx.globalAlpha = p.dust ? Math.min(1, p.t * 2) * 0.7 : 1;
+      ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
+    });
+    ctx.globalAlpha = 1;
+
     this.effects.forEach(function (e) {
       if (e.kind === "slash") {
         ctx.fillStyle = e.color;
@@ -166,6 +206,12 @@ var Game = window.Game || (window.Game = {});
       }
     });
     ctx.restore();
+
+    if (this.flash > 0) {
+      ctx.fillStyle = "rgba(255,255,255," + Math.min(0.6, this.flash * 6) + ")";
+      ctx.fillRect(0, 0, WORLD.W, WORLD.H);
+    }
+    if (this.introT > 0) Game.UI.text(ctx, this.introT > 0.6 ? "READY?" : "FIGHT!", WORLD.W / 2, 120, 30, "#ffd23f", "center");
 
     var ann = this.effects.filter(function (e) { return e.kind === "announce"; }).pop();
     if (ann) Game.UI.text(ctx, ann.text + "!", WORLD.W / 2, 70, 14, "#ffd23f", "center");
