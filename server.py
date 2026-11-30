@@ -125,6 +125,16 @@ Also return:
 - personality: aggressive, defensive, tricky or chaotic.
 - sound: its retro sound personality. voice: deep, normal, high, robot, growl or squeak; pitch 0.5-2 (1 = normal); weapon: the sound its attacks make (sword, blunt, gun, laser, magic, fist, trunk, bite, boing, wings, claws); footstep: heavy, normal, light or none (flying/floating); signature: a sound for its strongest move (charge, roar, trumpet, zap, horn or none).""".replace("{skeleton}", skeleton_text())
 
+# Same forge, but from a written description instead of a drawing (used to make the AI opponents, see tools/forge_roster.py).
+TEXT_PROMPT = """You are the character forge of a 2D arcade fighting game. Design this AI opponent for the single-player ladder: {description}
+Make it a cool, fun, old-school arcade fighting-game character: bold dark outlines (stroke-width about 1.5), strong silhouette, 2-3 shades per colour, chunky readable shapes, solid arcade-fighter proportions, a characterful face and lots of attitude. Make it an original character (no existing game, film or book designs).
+""" + PROMPT[PROMPT.index("\n\nThe game animates"):]
+
+
+def forge_text(description, cwd):
+    return claude(TEXT_PROMPT.replace("{description}", description), SCHEMA, cwd, tools=False)
+
+
 jobs = {}
 jobs_lock = threading.Lock()
 

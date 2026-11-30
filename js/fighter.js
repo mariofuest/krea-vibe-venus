@@ -19,7 +19,11 @@ Game.WORLD = { W: 400, H: 300, FLOOR: 268, GRAVITY: 1000, SCALE: 2 };
     return best.range * 0.7;
   }
 
-  Game.Fighter = function (spec, pix, side, bonus) {
+  // opts.human: controlled with the keyboard (Game.Input). opts.thinkEvery: how often the AI decides (lower = sharper).
+  Game.Fighter = function (spec, pix, side, bonus, opts) {
+    opts = opts || {};
+    this.human = !!opts.human;
+    this.thinkEvery = opts.thinkEvery || 0.1;
     this.spec = spec;
     this.pix = pix;
     this.maxHp = Math.round(spec.stats.health * (bonus || 1));
@@ -85,15 +89,39 @@ Game.WORLD = { W: 400, H: 300, FLOOR: 268, GRAVITY: 1000, SCALE: 2 };
       if (m.type === "heal" || m.type === "shield") score += 20;
       if (score > bestScore) { bestScore = score; best = i; }
     });
-    if (best >= 0) {
-      var move = this.spec.moves[best], windup = Game.Moves[move.type].windup, style = null;
-      if (this.pix.rigged) {
-        style = Game.rigStyle(this.pix.rig.bodyType, move);
-        windup = Math.max(windup, 0.3); // puppets get a readable wind-up
-      }
-      this.action = { move: move, index: best, t: windup, total: windup, style: style };
-      if (best === this.signatureMove) Game.Sound.signature(this);
+    if (best >= 0) this.startAction(best);
+  };
+
+  P.startAction = function (index) {
+    var move = this.spec.moves[index], windup = Game.Moves[move.type].windup, style = null;
+    if (this.pix.rigged) {
+      style = Game.rigStyle(this.pix.rig.bodyType, move);
+      windup = Math.max(windup, this.human ? 0.2 : 0.3); // puppets get a readable wind-up (snappier for the player)
     }
+    this.action = { move: move, index: index, t: windup, total: windup, style: style };
+    if (index === this.signatureMove) Game.Sound.signature(this);
+  };
+
+  // The player's fighter: arrows move (and jump, or fly up/down for flyers), A / S / D use moves 1-3.
+  P.humanControl = function (dt) {
+    var In = Game.Input, free = !this.action && !this.dash && !this.slam && this.squashT <= 0;
+    ["a", "s", "d"].forEach(function (key, i) {
+      if (In.take(key) && free && this.spec.moves[i] && this.cool[i] <= 0) { this.startAction(i); free = false; }
+    }, this);
+    var tx = (In.down.ArrowRight ? 1 : 0) - (In.down.ArrowLeft ? 1 : 0);
+    if (this.flies) {
+      this.alt = Math.max(0, Math.min(WORLD.FLOOR - this.h - 40, (this.alt === undefined ? this.hover : this.alt) +
+        ((In.down.ArrowUp ? 1 : 0) - (In.down.ArrowDown ? 1 : 0)) * 140 * dt));
+      this.vy += ((WORLD.FLOOR - this.alt - this.y) * 30 - this.vy * 7) * dt;
+      if (free) this.vx += (tx * this.walk * 1.2 - this.vx) * Math.min(1, dt * 8);
+    } else if (free && this.onGround) {
+      this.vx += (tx * this.walk * 1.2 - this.vx) * Math.min(1, dt * 12);
+      if (In.take("ArrowUp")) { this.vy = -380; this.onGround = false; }
+    } else if (free) {
+      this.vx += (tx * this.walk - this.vx) * Math.min(1, dt * 3); // a little air steering
+    }
+    In.take("ArrowUp");
+    return free;
   };
 
   P.update = function (dt, enemy, arena) {
@@ -132,17 +160,18 @@ Game.WORLD = { W: 400, H: 300, FLOOR: 268, GRAVITY: 1000, SCALE: 2 };
         Game.Moves[a.move.type].fire(this, enemy, arena, a.move);
         if (this.spec.personality === "defensive" && a.move.type !== "dash") this.retreatT = 0.5;
       }
-    } else if (alive && !this.dash && !this.slam) {
+    } else if (alive && !this.dash && !this.slam && !this.human) {
       this.thinkT -= dt;
       if (this.thinkT <= 0) {
-        this.thinkT = 0.1;
+        this.thinkT = this.thinkEvery;
         this.think(enemy, arena);
       }
     }
+    if (alive && this.human) controlled = this.humanControl(dt);
 
     // Flying: steer toward the preferred distance at hover height; dive to the enemy's level to attack.
     var flying = this.flies && this.hp > 0;
-    if (flying && !this.dash && !this.slam) {
+    if (flying && !this.dash && !this.slam && !this.human) {
       var swoop = this.action && this.action.move.type !== "projectile" && this.action.move.type !== "shield" && this.action.move.type !== "heal";
       var targetY = swoop ? enemy.y - (enemy.flies ? 0 : 4) : WORLD.FLOOR - this.hover + Math.sin(this.t * 2) * 6;
       if (this.climbT > 0) targetY = WORLD.FLOOR - this.hover * 1.3;
@@ -159,7 +188,7 @@ Game.WORLD = { W: 400, H: 300, FLOOR: 268, GRAVITY: 1000, SCALE: 2 };
     }
 
     // Walking toward the preferred distance (only when not stunned, attacking or in the air).
-    if (!this.flies && alive && !this.action && !this.dash && !this.slam && this.squashT <= 0 && this.onGround) {
+    if (!this.flies && !this.human && alive && !this.action && !this.dash && !this.slam && this.squashT <= 0 && this.onGround) {
       var g = Game.gap(this, enemy), target = 0;
       if (this.pix.rigged && this.tauntT <= 0 && g > 110 && Math.random() < dt * 0.12) this.tauntT = 0.9;
       if (this.tauntT > 0) target = 0;

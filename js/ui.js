@@ -68,8 +68,7 @@ var Game = window.Game || (window.Game = {});
     var mirror = spec.facing === (i === 0 ? "right" : "left") ? 1 : -1;
     ctx.translate(x + w / 2, 62);
     ctx.scale(mirror, 1);
-    if (pix.rigged) Game.drawRigPreview(ctx, pix, 0, 66, 68, performance.now() / 1000 + i, "idle");
-    else ctx.drawImage(pix.sprite, -32, 0, 64, 64);
+    preview(ctx, pix, 0, 66, 68, performance.now() / 1000 + i, "idle");
     ctx.restore();
     text(ctx, spec.name, x + w / 2, 138, 12, "#fff", "center");
     wrap(ctx, "\"" + spec.taunt + "\"", w - 16, 9).slice(0, 2).forEach(function (l, k) {
@@ -102,11 +101,13 @@ var Game = window.Game || (window.Game = {});
         ctx.drawImage(p.drawing, x + 10, 62, 56, 56);
       }
       var status, sub = "";
-      if (p.spec && (!pr.claude || pr.failed)) status = "Ready! (test mode)";
+      if (p.ai) status = "Your first";
+      else if (p.spec && (!pr.claude || pr.failed)) status = "Ready! (test mode)";
       else if (p.spec) status = "Ready to fight!";
       else if (!pr.claude) status = "Waiting...";
       else { status = "Forging"; sub = "your fighter" + ".".repeat(1 + Math.floor(t * 3) % 3); }
-      text(ctx, status, x + 72, 78, 10, p.spec ? "#5f5" : "#fff");
+      if (p.ai) sub = "opponent";
+      text(ctx, status, x + 72, 78, 10, p.ai ? "#ff6b6b" : (p.spec ? "#5f5" : "#fff"));
       if (sub) text(ctx, sub, x + 72, 92, 10, "#fff");
       if (pr.startedAt && !p.spec) text(ctx, Math.floor((performance.now() - pr.startedAt) / 1000) + "s", x + 72, 108, 9, "#888");
       if (p.spec) {
@@ -151,11 +152,60 @@ var Game = window.Game || (window.Game = {});
         ctx.fillRect(cx + Math.round(Math.cos(k) * 18 * ((t * 10) % 1.5)), 156 - Math.round(Math.abs(Math.sin(k * 3)) * 16), 2, 2);
       }
     }
-    text(ctx, "Claude is forging your fighters", cx, 280, 10, "#aaa", "center");
+
+  }
+
+  // A fighter showing off: puppets animate, other fighters show their still sprite.
+  function preview(ctx, pix, x, feetY, height, t, mood) {
+    if (pix.rigged) Game.drawRigPreview(ctx, pix, x, feetY, height, t, mood);
+    else ctx.drawImage(pix.sprite, x - height / 2, feetY - height, height, height);
+  }
+
+  // The ladder: all opponents in a 6x2 grid, beaten ones crossed out, the next one blinking.
+  function ladder(ctx, roster, stage, t) {
+    text(ctx, "THE LADDER", WORLD.W / 2, 20, 20, "#ffd23f", "center");
+    text(ctx, "Stage " + (stage + 1) + " of " + roster.length, WORLD.W / 2, 40, 11, "#fff", "center");
+    roster.forEach(function (o, i) {
+      var col = i % 6, row = Math.floor(i / 6), x = 12 + col * 63, y = 56 + row * 112, cur = i === stage;
+      ctx.fillStyle = cur ? "rgba(255,210,63,0.25)" : "rgba(0,0,0,0.45)";
+      ctx.fillRect(x, y, 59, 104);
+      ctx.strokeStyle = cur && Math.floor(t * 3) % 2 === 0 ? "#ffd23f" : (i < stage ? "#5f5" : "#555");
+      ctx.strokeRect(x + 0.5, y + 0.5, 58, 103);
+      text(ctx, String(i + 1), x + 6, y + 9, 9, "#aaa");
+      ctx.save();
+      ctx.translate(x + 29, 0);
+      ctx.scale(-1, 1);
+      if (i < stage) ctx.globalAlpha = 0.35;
+      preview(ctx, o.pix, 0, y + 80, Math.min(64, 40 * Math.sqrt(o.spec.size)), cur ? t : 0, cur ? "taunt" : "idle");
+      ctx.restore();
+      wrap(ctx, o.spec.name, 56, 7).slice(0, 2).forEach(function (l, k) { text(ctx, l, x + 29, y + 88 + k * 8, 7, cur ? "#ffd23f" : "#ddd", "center"); });
+      if (i < stage) text(ctx, "X", x + 29, y + 44, 30, "#5f5", "center");
+    });
+  }
+
+  // During a fight: the player's moves with their keys and a cooldown bar.
+  function moveKeys(ctx, f) {
+    var keys = ["A", "S", "D"], w = 120, y = WORLD.H - 22;
+    f.spec.moves.forEach(function (m, i) {
+      var x = 8 + i * (w + 6), ready = f.cool[i] <= 0;
+      ctx.fillStyle = "rgba(0,0,0,0.6)";
+      ctx.fillRect(x, y, w, 16);
+      if (!ready) {
+        ctx.fillStyle = "rgba(255,255,255,0.15)";
+        ctx.fillRect(x, y, w * (1 - Math.max(0, f.cool[i]) / m.cooldown), 16);
+      }
+      ctx.fillStyle = ready ? "#ffd23f" : "#666";
+      ctx.fillRect(x + 2, y + 2, 12, 12);
+      text(ctx, keys[i], x + 8, y + 8, 9, "#000", "center");
+      text(ctx, m.name.slice(0, 16), x + 18, y + 8, 8, ready ? "#fff" : "#888");
+    });
   }
 
   Game.UI = {
     PLAYER_COLORS: PLAYER_COLORS,
+    preview: preview,
+    ladder: ladder,
+    moveKeys: moveKeys,
     forgeScreen: forgeScreen,
     text: text,
     hud: hud,

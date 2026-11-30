@@ -7,7 +7,7 @@ Shared notes for this team and its AI agents. Agents: read this at the start of 
 - (names)
 
 ## Concept
-Two players each paint a fighter. An AI (Claude) looks at each drawing, redraws it as a retro pixel-art figure, gives it stats and moves, and then the two figures fight on their own while the players watch.
+Single player: you draw a fighter, Claude forges it into an animated arcade puppet, and you control it with the keyboard up a ladder of 12 AI opponents (pre-made by Claude, easiest first, a dragon as final boss). Best of 3 per opponent; lose and you can retry that opponent or draw a new fighter.
 
 ## Design decisions
 - **Players:** one screen, take turns (P1 draws, then P2, then the fight).
@@ -45,8 +45,18 @@ Two players each paint a fighter. An AI (Claude) looks at each drawing, redraws 
 - Announcer and spoken taunts use the browser's built-in speech voice. Chiptune music speeds up in the last 10 s; crowd cheers on big hits and KOs.
 - M mutes (remembered in the browser).
 
+## Single player and ladder (current)
+- `js/roster.js`: the 12 AI opponents (slime, bee, wolf, sword fighter, archer, pirate, ninja, wizard, robot, bear, elephant, dragon). Remake with `python3 tools/forge_roster.py` (all) or `python3 tools/forge_roster.py wolf bee` (some); descriptions are in that script.
+- Opponents get sharper higher up the ladder (`aiSharpness` in `js/main.js`: how often the AI decides).
+- `js/input.js`: keyboard state; the player's fighter: arrows move / jump (flyers fly up and down), A S D = moves 1-3.
+- `?demo`: two random roster fighters fight each other.
+- (The earlier two-player design notes above are partly outdated: there is now one human player.)
+
 ## Controls
 - Mouse: draw (colours, 2 brush sizes, eraser, clear, "Done!")
+- Arrows: move, ↑ jump (flyers: ↑/↓ fly)
+- A / S / D: the fighter's moves 1-3
+- After a defeat: Space = retry, N = draw a new fighter
 - M: sound on/off
 - Space / Enter / click: continue between screens
 - `index.html?demo`: two built-in doodles fight on their own (for testing)
