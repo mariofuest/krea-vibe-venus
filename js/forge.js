@@ -30,12 +30,21 @@ var Game = window.Game || (window.Game = {});
     return (v || def).slice(0, max);
   }
 
+  // Guesses for fighters forged before Claude said this itself (and for test mode, which has no description).
+  var FLYING = /wing|bird|dragon|bat\b|angel|fairy|plane|jet|helicopter|ufo|ghost|bee\b|butterfly|owl|eagle|pegasus|phoenix|griffin/i;
+  var RANGED = /gun|pistol|rifle|blaster|laser|cannon|bow\b|arrow|crossbow|wand|staff|wizard|mage|witch|sorcer|slingshot|dragon|fire.?breath|spit|turret|tank/i;
+
   Game.cleanSpec = function (s, pix) {
     s = s || {};
     var st = s.stats || {};
+    var desc = (s.what || "") + " " + (s.name || "");
+    var canFly = typeof s.canFly === "boolean" ? s.canFly : (s.bodyType === "flyer" || FLYING.test(desc));
+    var ranged = typeof s.ranged === "boolean" ? s.ranged : RANGED.test(desc);
     var moves = (Array.isArray(s.moves) ? s.moves : []).filter(function (m) {
       return m && MOVE_TYPES.indexOf(m.type) >= 0;
     }).slice(0, 3).map(function (m) {
+      // No ranged weapon, no shooting: a shot becomes a charge.
+      if (m.type === "projectile" && !ranged) m = { name: "Charge", type: "dash", style: "headbutt" };
       var d = MOVE_DEFAULTS[m.type];
       return {
         name: text(m.name, m.type, 20),
@@ -54,6 +63,8 @@ var Game = window.Game || (window.Game = {});
       what: text(s.what, "", 80),
       bodyType: typeof s.bodyType === "string" ? s.bodyType : "biped",
       sound: s.sound && typeof s.sound === "object" ? s.sound : null,
+      canFly: canFly,
+      ranged: ranged,
       size: clamp(s.size, 0.3, 2.2, 1),
       taunt: text(s.taunt, "...", 80),
       facing: s.facing === "left" ? "left" : (s.facing === "right" ? "right" : (pix ? pix.facing : "right")),
@@ -102,7 +113,7 @@ var Game = window.Game || (window.Game = {});
 
     var moves = [];
     var reach = (pix.box.x1 - pix.box.x0) * 0.8;
-    if (sh("yellow") > 0.1) moves.push({ name: "Sun Spark", type: "projectile", damage: 7 + sh("red") * 20, range: 220, cooldown: 1.4, knockback: 2 });
+    if (sh("yellow") > 0.1) moves.push({ name: "Sun Flare", type: "area", damage: 9 + sh("red") * 20, range: 50, cooldown: 2.5, knockback: 4 });
     else if (sh("grey") > 0.08) moves.push({ name: "Big Swing", type: "melee", damage: 12 + sh("red") * 30, range: 20 + reach, cooldown: 1.3, knockback: 5 });
     else moves.push({ name: "Punch", type: "melee", damage: 8 + sh("red") * 30, range: 20, cooldown: 0.9, knockback: 3 });
 

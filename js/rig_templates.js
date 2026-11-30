@@ -10,6 +10,7 @@ Game.RIG_TEMPLATES = {
   "biped": {
     "root": [48, 60],
     "parts": [
+      { "id": "wings", "parent": "torso", "pivot": [44, 38], "optional": true, "desc": "optional wings growing from the upper back at (44,38), spread up and back behind the body (only if it has wings)" },
       { "id": "farThigh", "parent": "root", "pivot": [45, 62], "end": [45, 77], "feet": false, "desc": "far-side thigh (behind the body), hip at (45,62) to knee at (45,77)" },
       { "id": "farShin", "parent": "farThigh", "pivot": [45, 77], "end": [45, 93], "feet": true, "desc": "far-side lower leg and foot, knee (45,77) down to the sole on y=94, toes pointing right" },
       { "id": "farUpperArm", "parent": "torso", "pivot": [44, 38], "end": [44, 49], "desc": "far-side upper arm, shoulder (44,38) to elbow (44,49)" },
@@ -28,6 +29,7 @@ Game.RIG_TEMPLATES = {
   "quadruped": {
     "root": [48, 56],
     "parts": [
+      { "id": "wings", "parent": "body", "pivot": [52, 40], "optional": true, "desc": "optional wings growing from the back at (52,40), spread up and back (only if it has wings)" },
       { "id": "farBackLeg", "parent": "body", "pivot": [30, 62], "end": [30, 93], "feet": true, "desc": "far-side back leg, hip (30,62) down to the foot on y=94" },
       { "id": "farFrontLeg", "parent": "body", "pivot": [64, 62], "end": [64, 93], "feet": true, "desc": "far-side front leg, shoulder (64,62) down to the foot on y=94" },
       { "id": "tail", "parent": "body", "pivot": [18, 48], "optional": true, "desc": "optional tail attached at (18,48), hanging down/back" },

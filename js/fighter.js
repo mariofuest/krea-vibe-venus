@@ -62,6 +62,11 @@ Game.WORLD = { W: 400, H: 300, FLOOR: 268, GRAVITY: 1000, SCALE: 2 };
     this.retreatT = 0;
     this.thinkT = 0;
     this.t = Math.random() * 10;
+    // Flyers hover above the ground (out of reach of most ground attacks) and swoop down to attack.
+    this.flies = !!spec.canFly;
+    this.hover = Math.max(45, this.h * 0.9);
+    this.climbT = 0; // after a dive, flyers climb back up before diving again
+    if (this.flies) { this.y = WORLD.FLOOR - this.hover; this.onGround = false; }
     this.desired = primaryRange(spec) * (spec.personality === "aggressive" ? 0.6 : 1);
     var share = pix.colorShare;
     this.mainColor = Object.keys(share).sort(function (a, b) { return share[b] - share[a]; })[0] || "#fff";
@@ -73,6 +78,8 @@ Game.WORLD = { W: 400, H: 300, FLOOR: 268, GRAVITY: 1000, SCALE: 2 };
     var best = -1, bestScore = -1, self = this;
     this.spec.moves.forEach(function (m, i) {
       if (self.cool[i] > 0) return;
+      if (self.flies && self.climbT > 0 && m.type !== "projectile" && m.type !== "heal" && m.type !== "shield") return;
+      if (self.flies && (m.type === "melee" || m.type === "area") && self.y < WORLD.FLOOR - self.hover * 0.7 && Math.random() < 0.7) return;
       if (!Game.Moves[m.type].canUse(self, enemy, m, arena)) return;
       var score = m.damage + Math.random() * 6;
       if (m.type === "heal" || m.type === "shield") score += 20;
@@ -98,6 +105,7 @@ Game.WORLD = { W: 400, H: 300, FLOOR: 268, GRAVITY: 1000, SCALE: 2 };
     this.retreatT -= dt;
     this.landT -= dt;
     this.tauntT -= dt;
+    this.climbT -= dt;
     if (this.hp <= 0) this.koT += dt;
     this.walkPhase += Math.abs(this.vx) * dt * 0.12;
     var stepNow = Math.floor(this.walkPhase / Math.PI);
@@ -119,6 +127,7 @@ Game.WORLD = { W: 400, H: 300, FLOOR: 268, GRAVITY: 1000, SCALE: 2 };
         this.strikeTotal = this.strikeT = this.pix.rigged ? 0.45 : 0.3;
         this.strikePose = a.move.pose || "strike";
         this.strikeStyle = a.style;
+        if (this.flies) this.climbT = 0.6 + a.move.cooldown * 0.3;
         Game.Sound.attack(this, a.style || a.move.style || (a.move.type === "projectile" ? "shoot" : a.move.type));
         Game.Moves[a.move.type].fire(this, enemy, arena, a.move);
         if (this.spec.personality === "defensive" && a.move.type !== "dash") this.retreatT = 0.5;
@@ -131,8 +140,26 @@ Game.WORLD = { W: 400, H: 300, FLOOR: 268, GRAVITY: 1000, SCALE: 2 };
       }
     }
 
-    // Walking toward the preferred distance (only when not stunned, attacking or flying).
-    if (alive && !this.action && !this.dash && !this.slam && this.squashT <= 0 && this.onGround) {
+    // Flying: steer toward the preferred distance at hover height; dive to the enemy's level to attack.
+    var flying = this.flies && this.hp > 0;
+    if (flying && !this.dash && !this.slam) {
+      var swoop = this.action && this.action.move.type !== "projectile" && this.action.move.type !== "shield" && this.action.move.type !== "heal";
+      var targetY = swoop ? enemy.y - (enemy.flies ? 0 : 4) : WORLD.FLOOR - this.hover + Math.sin(this.t * 2) * 6;
+      if (this.climbT > 0) targetY = WORLD.FLOOR - this.hover * 1.3;
+      targetY = Math.min(WORLD.FLOOR, Math.max(this.h + 40, targetY));
+      this.vy += ((targetY - this.y) * 30 - this.vy * 7) * dt;
+      if (alive && !this.action && this.squashT <= 0) {
+        var gf = Game.gap(this, enemy), tx = 0;
+        if (this.retreatT > 0) tx = -this.dir * this.walk;
+        else if (gf > this.desired + 8) tx = this.dir * this.walk;
+        else if (gf < this.desired - 20) tx = -this.dir * this.walk * 0.6;
+        this.vx += (tx - this.vx) * Math.min(1, dt * 6);
+        controlled = true;
+      }
+    }
+
+    // Walking toward the preferred distance (only when not stunned, attacking or in the air).
+    if (!this.flies && alive && !this.action && !this.dash && !this.slam && this.squashT <= 0 && this.onGround) {
       var g = Game.gap(this, enemy), target = 0;
       if (this.pix.rigged && this.tauntT <= 0 && g > 110 && Math.random() < dt * 0.12) this.tauntT = 0.9;
       if (this.tauntT > 0) target = 0;
@@ -149,7 +176,7 @@ Game.WORLD = { W: 400, H: 300, FLOOR: 268, GRAVITY: 1000, SCALE: 2 };
     // Dash: hits once on contact.
     if (this.dash) {
       this.dash.t -= dt;
-      if (!this.dash.hit && Game.gap(this, enemy) <= 2) {
+      if (!this.dash.hit && Game.gap(this, enemy) <= 2 && Math.abs(this.y - enemy.y) < Math.max(this.h, enemy.h) * 0.7) {
         this.dash.hit = true;
         Game.hit(this, enemy, this.dash.move.damage, this.dash.move.knockback, arena);
         this.vx *= -0.3;
@@ -157,10 +184,11 @@ Game.WORLD = { W: 400, H: 300, FLOOR: 268, GRAVITY: 1000, SCALE: 2 };
       if (this.dash.t <= 0) this.dash = null;
     }
 
-    // Physics.
-    this.vy += WORLD.GRAVITY * dt;
+    // Physics (flyers ignore gravity unless knocked out or diving in a slam).
+    if (!flying || this.slam) this.vy += WORLD.GRAVITY * dt;
     this.x += this.vx * dt;
     this.y += this.vy * dt;
+    if (this.flies && this.y < WORLD.FLOOR - 1) this.onGround = false;
     if (this.y >= WORLD.FLOOR) {
       if (!this.onGround && this.vy > 250) arena.dust(this.x, this.w);
       if (!this.onGround && this.vy > 150) { this.landT = 0.12; Game.Sound.land(this); }
@@ -173,7 +201,7 @@ Game.WORLD = { W: 400, H: 300, FLOOR: 268, GRAVITY: 1000, SCALE: 2 };
       }
       this.onGround = true;
     }
-    if (this.onGround && !controlled && !this.dash) this.vx *= Math.max(0, 1 - dt * 8);
+    if ((this.onGround || flying) && !controlled && !this.dash) this.vx *= Math.max(0, 1 - dt * 8);
     var half = this.w / 2 + 4;
     if (this.x < half) { this.x = half; this.vx = Math.abs(this.vx) * 0.3; }
     if (this.x > WORLD.W - half) { this.x = WORLD.W - half; this.vx = -Math.abs(this.vx) * 0.3; }
@@ -218,9 +246,10 @@ Game.WORLD = { W: 400, H: 300, FLOOR: 268, GRAVITY: 1000, SCALE: 2 };
   P.drawRig = function (ctx) {
     var self = this, rig = this.pix.rig, k = rig.k, pose = Game.rigPose(this);
     var fall = this.hp <= 0 ? fallEase(Math.min(1, this.koT / 0.45)) : 0;
-    ctx.fillStyle = "rgba(0,0,0,0.35)";
+    var lift = Math.max(0.3, 1 - (WORLD.FLOOR - this.y) / 150);
+    ctx.fillStyle = "rgba(0,0,0," + (0.35 * lift) + ")";
     ctx.beginPath();
-    ctx.ellipse(this.x, WORLD.FLOOR + 1, this.w / 2, 3, 0, 0, Math.PI * 2);
+    ctx.ellipse(this.x, WORLD.FLOOR + 1, this.w / 2 * lift, 3, 0, 0, Math.PI * 2);
     ctx.fill();
     function one(offset, alpha, flash) {
       ctx.save();

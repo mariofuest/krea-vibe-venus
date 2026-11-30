@@ -1,21 +1,23 @@
-// Three puppet fighters forged by Claude from test doodles (knight with sword and shield, elephant, robot with blaster).
+// Four puppet fighters forged by Claude from test doodles (knight with sword and shield, elephant, robot with blaster, bird).
 // Used by demo mode (index.html?demo): each match picks two of them, so you can watch a fight without drawing.
 
 var Game = window.Game || (window.Game = {});
 
 Game.DEMO_FIGHTERS = [
  {
-  "what": "Stick-figure knight with a steel sword and a red round shield",
-  "name": "Sir Scribbles",
-  "taunt": "I may be drawn in four seconds, but my sword is real!",
+  "what": "Blue-armored stick-figure knight with a steel sword and red oval shield",
+  "name": "Sir Scribble",
+  "taunt": "I may be drawn in 5 seconds, but I'll finish you in 3!",
   "bodyType": "biped",
   "size": 1,
-  "personality": "defensive",
+  "personality": "aggressive",
+  "canFly": false,
+  "ranged": false,
   "stats": {
    "health": 120,
-   "speed": 5,
-   "weight": 5,
-   "defense": 6
+   "speed": 6,
+   "weight": 4,
+   "defense": 5
   },
   "moves": [
    {
@@ -25,75 +27,82 @@ Game.DEMO_FIGHTERS = [
     "damage": 14,
     "range": 45,
     "cooldown": 0.6,
-    "knockback": 4
+    "knockback": 3
    },
    {
-    "name": "Shield Up",
-    "type": "shield",
-    "style": "thrust",
-    "damage": 0,
-    "range": 15,
-    "cooldown": 2,
-    "knockback": 0
-   },
-   {
-    "name": "Lunge",
+    "name": "Pointy Poke",
     "type": "dash",
     "style": "thrust",
     "damage": 18,
     "range": 70,
-    "cooldown": 3,
-    "knockback": 6
+    "cooldown": 2,
+    "knockback": 5
+   },
+   {
+    "name": "Shield Up",
+    "type": "shield",
+    "style": "spin",
+    "damage": 1,
+    "range": 20,
+    "cooldown": 2.5,
+    "knockback": 1
    }
   ],
+  "sound": {
+   "voice": "normal",
+   "pitch": 1,
+   "weapon": "sword",
+   "footstep": "normal",
+   "signature": "charge"
+  },
   "parts": [
    {
     "id": "farThigh",
-    "svg": "<rect x='41' y='60' width='8' height='18' rx='4' fill='#2a2a33' stroke='#111' stroke-width='1.5'/>"
+    "svg": "<rect x='41' y='60' width='8' height='18' rx='4' fill='#1c1c24' stroke='#0a0a10' stroke-width='1.5'/>"
    },
    {
     "id": "farShin",
-    "svg": "<path d='M41 75 L49 75 L49 90 L56 91 L56 94 L40 94 L41 90 Z' fill='#1f1f27' stroke='#111' stroke-width='1.5' stroke-linejoin='round'/>"
+    "svg": "<rect x='41' y='74' width='8' height='16' rx='3' fill='#2a2a36' stroke='#0a0a10' stroke-width='1.5'/><path d='M40 94 L40 88 L49 88 L55 91 L55 94 Z' fill='#16161e' stroke='#0a0a10' stroke-width='1.5' stroke-linejoin='round'/>"
    },
    {
     "id": "farUpperArm",
-    "svg": "<rect x='40' y='36' width='8' height='14' rx='4' fill='#2f4fc8' stroke='#111' stroke-width='1.5'/>"
+    "svg": "<rect x='40' y='35' width='8' height='16' rx='4' fill='#2a45b0' stroke='#0a0a10' stroke-width='1.5'/>"
    },
    {
     "id": "farForearm",
-    "svg": "<rect x='40' y='47' width='8' height='11' rx='3' fill='#8e929c' stroke='#111' stroke-width='1.5'/><circle cx='44' cy='59' r='4' fill='#f0c8a0' stroke='#111' stroke-width='1.5'/>"
+    "svg": "<rect x='40.5' y='46' width='7' height='12' rx='3.5' fill='#3a5fd8' stroke='#0a0a10' stroke-width='1.5'/><circle cx='44' cy='59' r='3.5' fill='#e8b890' stroke='#0a0a10' stroke-width='1.5'/>"
    },
    {
     "id": "torso",
-    "svg": "<path d='M38 36 Q48 31 59 36 L58 63 L38 63 Z' fill='#3a5ae0' stroke='#111' stroke-width='1.5' stroke-linejoin='round'/><path d='M44 36 L44 62 L52 62 L52 36 Z' fill='#2f4fc8'/><rect x='37' y='56' width='22' height='5' fill='#6b3f1a' stroke='#111' stroke-width='1.5'/><rect x='46' y='55' width='5' height='7' fill='#e8c040' stroke='#111' stroke-width='1'/>"
+    "svg": "<path d='M39 35 Q48 31 58 35 L57 52 L58 64 L39 64 L40 52 Z' fill='#3a5fd8' stroke='#0a0a10' stroke-width='1.5' stroke-linejoin='round'/><path d='M44 36 L44 56 M52 36 L52 56' stroke='#2a45b0' stroke-width='1.5'/><rect x='38' y='56' width='21' height='6' rx='2' fill='#7a4a1c' stroke='#0a0a10' stroke-width='1.5'/><rect x='46' y='56' width='5' height='6' fill='#e6c040' stroke='#0a0a10' stroke-width='1'/>"
    },
    {
     "id": "head",
-    "svg": "<rect x='44' y='28' width='8' height='8' fill='#f0c8a0' stroke='#111' stroke-width='1.5'/><path d='M36 22 Q36 8 48 8 Q60 8 60 22 L60 28 L38 28 Z' fill='#9a9eaa' stroke='#111' stroke-width='1.5' stroke-linejoin='round'/><path d='M48 8 L48 18' stroke='#111' stroke-width='1.5'/><path d='M62 18 L62 12 L58 12' fill='none'/><rect x='48' y='19' width='12' height='5' fill='#222' stroke='#111' stroke-width='1'/><circle cx='55' cy='21.5' r='1.5' fill='#fff'/><path d='M44 8 Q48 0 56 6' fill='#d33' stroke='#111' stroke-width='1.5'/>"
+    "svg": "<rect x='44' y='28' width='8' height='8' fill='#e8b890' stroke='#0a0a10' stroke-width='1.5'/><path d='M36 22 Q36 8 48 8 Q60 8 60 22 Q60 31 48 31 Q36 31 36 22 Z' fill='#4a6fe0' stroke='#0a0a10' stroke-width='1.5'/><path d='M48 8 L52 4 L56 9 Z' fill='#e03030' stroke='#0a0a10' stroke-width='1.5' stroke-linejoin='round'/><path d='M46 19 L60 19 L60 25 L46 25 Z' fill='#1c1c24' stroke='#0a0a10' stroke-width='1.5'/><circle cx='54' cy='22' r='1.8' fill='#fff'/><circle cx='54.6' cy='22' r='0.9' fill='#000'/>"
    },
    {
     "id": "offhand",
-    "svg": "<ellipse cx='54' cy='58' rx='7' ry='13' fill='#e03030' stroke='#111' stroke-width='1.5'/><ellipse cx='54' cy='58' rx='4' ry='9' fill='#b82020' stroke='#111' stroke-width='1'/><circle cx='54' cy='58' r='2.5' fill='#e8c040' stroke='#111' stroke-width='1'/>"
+    "svg": "<ellipse cx='50' cy='56' rx='7' ry='13' fill='#e03030' stroke='#0a0a10' stroke-width='1.5'/><ellipse cx='50' cy='56' rx='4' ry='9' fill='#b01c1c' stroke='#0a0a10' stroke-width='1'/><circle cx='50' cy='56' r='2.5' fill='#e6c040' stroke='#0a0a10' stroke-width='1'/>"
    },
    {
     "id": "nearThigh",
-    "svg": "<rect x='47' y='60' width='9' height='18' rx='4.5' fill='#34343f' stroke='#111' stroke-width='1.5'/>"
+    "svg": "<rect x='47' y='60' width='8' height='18' rx='4' fill='#1c1c24' stroke='#0a0a10' stroke-width='1.5'/><rect x='46.5' y='70' width='9' height='5' rx='2' fill='#7a7a88' stroke='#0a0a10' stroke-width='1'/>"
    },
    {
     "id": "nearShin",
-    "svg": "<path d='M47 75 L56 75 L55 90 L63 91 L63 94 L46 94 L47 90 Z' fill='#2a2a33' stroke='#111' stroke-width='1.5' stroke-linejoin='round'/>"
+    "svg": "<rect x='47' y='74' width='8' height='16' rx='3' fill='#2a2a36' stroke='#0a0a10' stroke-width='1.5'/><path d='M46 94 L46 88 L55 88 L61 91 L61 94 Z' fill='#16161e' stroke='#0a0a10' stroke-width='1.5' stroke-linejoin='round'/>"
    },
    {
     "id": "nearUpperArm",
-    "svg": "<rect x='48' y='36' width='9' height='14' rx='4.5' fill='#3a5ae0' stroke='#111' stroke-width='1.5'/><circle cx='52' cy='38' r='5' fill='#9a9eaa' stroke='#111' stroke-width='1.5'/>"
+    "svg": "<rect x='48' y='35' width='8' height='16' rx='4' fill='#3a5fd8' stroke='#0a0a10' stroke-width='1.5'/><circle cx='52' cy='39' r='5' fill='#7a7a88' stroke='#0a0a10' stroke-width='1.5'/>"
    },
    {
     "id": "nearForearm",
-    "svg": "<rect x='48' y='47' width='8' height='11' rx='3' fill='#aab0bc' stroke='#111' stroke-width='1.5'/><circle cx='52' cy='59' r='4.5' fill='#f0c8a0' stroke='#111' stroke-width='1.5'/>"
+    "svg": "<rect x='48.5' y='46' width='7' height='12' rx='3.5' fill='#4a6fe0' stroke='#0a0a10' stroke-width='1.5'/><circle cx='52' cy='59' r='3.8' fill='#e8b890' stroke='#0a0a10' stroke-width='1.5'/>"
    },
    {
     "id": "weapon",
-    "svg": "<rect x='50' y='57' width='6' height='5' rx='1' fill='#7a4a1c' stroke='#111' stroke-width='1.5'/><rect x='56' y='53' width='4' height='13' rx='1' fill='#e8c040' stroke='#111' stroke-width='1.5'/><path d='M60 56 L90 56 L95 59.5 L90 63 L60 63 Z' fill='#c8ccd8' stroke='#111' stroke-width='1.5' stroke-linejoin='round'/><path d='M61 59.5 L91 59.5' stroke='#8a8e9c' stroke-width='1.5'/>"
+    "svg": "<rect x='47' y='57' width='10' height='4.5' rx='2' fill='#7a4a1c' stroke='#0a0a10' stroke-width='1.5'/><rect x='56' y='53' width='4' height='12' rx='1.5' fill='#e6c040' stroke='#0a0a10' stroke-width='1.5'/><path d='M60 56 L86 56 L94 59.3 L86 62.5 L60 62.5 Z' fill='#c4c4d2' stroke='#0a0a10' stroke-width='1.5' stroke-linejoin='round'/><path d='M61 59.3 L90 59.3' stroke='#8a8a9c' stroke-width='1.5'/>"
    }
   ]
  },
@@ -260,6 +269,88 @@ Game.DEMO_FIGHTERS = [
    {
     "id": "weapon",
     "svg": "<rect x='50' y='54' width='22' height='10' rx='2' fill='#2a2a34' stroke='#1a1a22' stroke-width='1.5'/><rect x='56' y='56' width='8' height='2' fill='#5a5e6e'/><rect x='72' y='56' width='6' height='6' rx='1' fill='#4a4e5c' stroke='#1a1a22' stroke-width='1.5'/><line x1='78' y1='59' x2='90' y2='59' stroke='#f2c418' stroke-width='2.5' stroke-linecap='round'/>"
+   }
+  ]
+ },
+ {
+  "what": "A fierce little red bird with a sharp yellow beak",
+  "name": "Crimson Beak",
+  "taunt": "I'm not chicken... okay, I'm a little chicken. Fight me!",
+  "bodyType": "flyer",
+  "size": 0.5,
+  "personality": "tricky",
+  "canFly": true,
+  "ranged": false,
+  "stats": {
+   "health": 60,
+   "speed": 8,
+   "weight": 2,
+   "defense": 2
+  },
+  "moves": [
+   {
+    "name": "Peck Strike",
+    "type": "melee",
+    "style": "bite",
+    "damage": 9,
+    "range": 30,
+    "cooldown": 0.6,
+    "knockback": 2
+   },
+   {
+    "name": "Dive Bomb",
+    "type": "dash",
+    "style": "bodyslam",
+    "damage": 16,
+    "range": 120,
+    "cooldown": 3,
+    "knockback": 5
+   },
+   {
+    "name": "Gale Flap",
+    "type": "area",
+    "style": "wingbeat",
+    "damage": 8,
+    "range": 70,
+    "cooldown": 2.5,
+    "knockback": 6
+   }
+  ],
+  "sound": {
+   "voice": "high",
+   "pitch": 1.5,
+   "weapon": "claws",
+   "footstep": "none",
+   "signature": "charge"
+  },
+  "parts": [
+   {
+    "id": "farWing",
+    "svg": "<path d=\"M46 46 L20 8 L30 6 L56 38 Z\" fill=\"#a82424\" stroke=\"#4a0f0f\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><path d=\"M24 12 L34 10 L30 24 Z\" fill=\"#7a1818\" stroke=\"#4a0f0f\" stroke-width=\"1.2\" stroke-linejoin=\"round\"/><circle cx=\"46\" cy=\"44\" r=\"5\" fill=\"#a82424\" stroke=\"#4a0f0f\" stroke-width=\"1.5\"/>"
+   },
+   {
+    "id": "tail",
+    "svg": "<path d=\"M32 52 L4 46 L8 56 L2 64 L30 62 Z\" fill=\"#d93a30\" stroke=\"#4a0f0f\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><path d=\"M26 54 L10 52 L8 58 L26 59 Z\" fill=\"#a82424\"/>"
+   },
+   {
+    "id": "legs",
+    "svg": "<g stroke=\"#4a3a00\" stroke-width=\"1.5\" stroke-linejoin=\"round\" stroke-linecap=\"round\"><path d=\"M44 62 L44 78 L50 80 L38 80 Z\" fill=\"#f5c518\"/><path d=\"M52 62 L52 78 L58 80 L46 80 Z\" fill=\"#f5c518\"/></g>"
+   },
+   {
+    "id": "body",
+    "svg": "<ellipse cx=\"48\" cy=\"53\" rx=\"23\" ry=\"13\" fill=\"#d93a30\" stroke=\"#4a0f0f\" stroke-width=\"1.5\"/><path d=\"M32 58 Q48 70 66 57 Q60 65 48 66 Q38 66 32 58 Z\" fill=\"#f58a78\" stroke=\"#4a0f0f\" stroke-width=\"1\"/><path d=\"M30 48 Q40 42 52 43\" fill=\"none\" stroke=\"#a82424\" stroke-width=\"2\" stroke-linecap=\"round\"/>"
+   },
+   {
+    "id": "head",
+    "svg": "<circle cx=\"74\" cy=\"44\" r=\"13\" fill=\"#d93a30\" stroke=\"#4a0f0f\" stroke-width=\"1.5\"/><path d=\"M64 38 Q72 30 84 38 Q76 34 64 38 Z\" fill=\"#a82424\"/><circle cx=\"77\" cy=\"41\" r=\"6\" fill=\"#fff\" stroke=\"#4a0f0f\" stroke-width=\"1.5\"/><circle cx=\"79\" cy=\"41\" r=\"2.6\" fill=\"#1a1a1a\"/><path d=\"M70 34 L84 38\" stroke=\"#4a0f0f\" stroke-width=\"2.2\" stroke-linecap=\"round\"/>"
+   },
+   {
+    "id": "appendage",
+    "svg": "<path d=\"M82 44 L95 49 L82 54 Q85 49 82 44 Z\" fill=\"#f5c518\" stroke=\"#4a3a00\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><path d=\"M83 49 L93 49\" stroke=\"#4a3a00\" stroke-width=\"1\"/>"
+   },
+   {
+    "id": "nearWing",
+    "svg": "<path d=\"M50 46 L24 6 L36 4 L64 40 Z\" fill=\"#e84a3c\" stroke=\"#4a0f0f\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><path d=\"M28 10 L38 8 L36 22 Z\" fill=\"#a82424\" stroke=\"#4a0f0f\" stroke-width=\"1.2\" stroke-linejoin=\"round\"/><path d=\"M44 36 L56 40\" stroke=\"#a82424\" stroke-width=\"2\"/><circle cx=\"50\" cy=\"44\" r=\"5.5\" fill=\"#e84a3c\" stroke=\"#4a0f0f\" stroke-width=\"1.5\"/>"
    }
   ]
  }

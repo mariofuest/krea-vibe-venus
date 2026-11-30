@@ -35,6 +35,11 @@ Two players each paint a fighter. An AI (Claude) looks at each drawing, redraws 
 - Needs Claude Code installed and logged in on this computer. Each fighter takes ~15-20 s (P1's forge runs while P2 draws).
 - Live Server / GitHub Pages still work, but in test mode (no AI).
 
+## Flying and shooting
+- Claude says per fighter `canFly` and `ranged` (older fighters / test mode: guessed from the description).
+- Only fighters with a ranged weapon (gun, bow, blaster, wand, fire breath...) get projectile moves; others' shots become a charge.
+- Flyers hover (~45 px), dive to attack, then climb back up. Ground fighters' close attacks only connect at the same height (or when jumping); shots aim at the target, so they can hit flyers. Bipeds and quadrupeds can have a `wings` part.
+
 ## Sound (`js/sound.js`)
 - All sounds generated in the browser (retro style, no files). Each fighter has a sound profile (voice, weapon, footsteps, signature sound) picked by Claude in the forge, or guessed from its description.
 - Announcer and spoken taunts use the browser's built-in speech voice. Chiptune music speeds up in the last 10 s; crowd cheers on big hits and KOs.

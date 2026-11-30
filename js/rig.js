@@ -266,7 +266,8 @@ var Game = window.Game || (window.Game = {});
         farUpperArm: -0.35, farForearm: -0.6, nearThigh: -0.25, nearShin: 0.3, farThigh: 0.2, farShin: 0.25, tail: 0.15 * Math.sin(t * 4) });
       if (moving) P = over(P, { torso: -0.14, nearThigh: -0.6 * s, farThigh: 0.6 * s, nearShin: 0.2 + 0.7 * Math.max(0, c), farShin: 0.2 + 0.7 * Math.max(0, -c),
         nearUpperArm: -0.55 + 0.35 * s, farUpperArm: -0.35 - 0.35 * s, tail: 0.3 * s });
-      if (!f.onGround) P = over(P, { nearThigh: -0.9, nearShin: 1.2, farThigh: -0.3, farShin: 0.9, nearUpperArm: -1.2, farUpperArm: -1.0, W: -0.6 });
+      if (!f.onGround && f.flies) P = over(P, { torso: -0.22, nearThigh: 0.35 + 0.1 * Math.sin(t * 3), nearShin: 0.5, farThigh: 0.5, farShin: 0.6, tail: 0.4 });
+      else if (!f.onGround) P = over(P, { nearThigh: -0.9, nearShin: 1.2, farThigh: -0.3, farShin: 0.9, nearUpperArm: -1.2, farUpperArm: -1.0, W: -0.6 });
       if (f.shieldT > 0) P = over(P, { torso: 0.05, farUpperArm: -1.3, farForearm: -0.3, nearUpperArm: -0.9, nearForearm: -1.1, W: -1.2,
         nearThigh: -0.6, nearShin: 1.0, farThigh: -0.1, farShin: 0.8 });
       if (f.tauntT > 0) P = over(P, { torso: 0.18, head: 0.25 + 0.1 * Math.sin(t * 14), farUpperArm: -2.4 + 0.4 * Math.sin(t * 12), farForearm: -0.6 });
@@ -301,6 +302,8 @@ var Game = window.Game || (window.Game = {});
       if (hurt > 0) P = lerp(P, over(P, { body: -0.3, head: -0.3, nearWing: 0.8, dx: -3 }), hurt);
     }
     if (f.landT > 0 && type !== "blob") P = over(P, { sx: 1 + f.landT * 0.8, sy: 1 - f.landT * 0.9 });
+    // Wings on bipeds and quadrupeds: big flaps while flying, folded and twitching on the ground.
+    P.wings = f.flies && !f.onGround && f.hp > 0 ? -0.35 + 0.75 * Math.sin(t * 12) : 0.06 * Math.sin(t * 2);
     return P;
   }
 

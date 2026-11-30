@@ -135,13 +135,14 @@ var Game = window.Game || (window.Game = {});
     this.projectiles = this.projectiles.filter(function (p) {
       var step = p.vx * dt;
       p.x += step;
+      p.y += (p.vy || 0) * dt;
       p.left -= Math.abs(step);
       var target = f[0] === p.owner ? f[1] : f[0];
       if (Math.abs(p.x - target.x) < target.w / 2 && p.y > target.y - target.h && p.y < target.y) {
         Game.hit(p.owner, target, p.damage, p.knockback, self);
         return false;
       }
-      return p.left > 0 && p.x > -10 && p.x < WORLD.W + 10;
+      return p.left > 0 && p.x > -10 && p.x < WORLD.W + 10 && p.y < WORLD.FLOOR && p.y > -20;
     });
 
     this.effects = this.effects.filter(function (e) {

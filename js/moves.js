@@ -8,6 +8,10 @@ var Game = window.Game || (window.Game = {});
   function gap(a, b) {
     return Math.abs(a.x - b.x) - (a.w + b.w) / 2;
   }
+  // Are the two at a height where a close attack can connect? (Flyers hovering high are out of reach.)
+  function sameLevel(a, b) {
+    return Math.abs(a.y - b.y) < Math.max(a.h, b.h) * 0.6;
+  }
 
   // Deals damage with shield, defense and knockback applied. Returns the damage done.
   Game.hit = function (attacker, target, damage, knockback, arena) {
@@ -37,11 +41,12 @@ var Game = window.Game || (window.Game = {});
   Game.Moves = {
     melee: {
       windup: 0.18,
-      canUse: function (f, e, m) { return gap(f, e) <= m.range; },
+      // Flyers start their swoop from further up; ground fighters wait until the target is in reach.
+      canUse: function (f, e, m) { return gap(f, e) <= m.range && (f.flies || sameLevel(f, e)); },
       fire: function (f, e, arena, m) {
         f.vx += f.dir * 90; // lunge into the swing
         arena.slash(f, m.range);
-        if (gap(f, e) <= m.range + 4 && Math.abs(f.y - e.y) < Math.max(f.h, e.h)) Game.hit(f, e, m.damage, m.knockback, arena);
+        if (gap(f, e) <= m.range + 4 && sameLevel(f, e)) Game.hit(f, e, m.damage, m.knockback, arena);
       }
     },
     projectile: {
@@ -49,8 +54,10 @@ var Game = window.Game || (window.Game = {});
       canUse: function (f, e, m) { return gap(f, e) <= m.range; },
       fire: function (f, e, arena, m) {
         var from = f.tipWorld || { x: f.x + f.dir * f.w / 2, y: f.y - f.h * 0.6 };
+        // Aim at the target's middle, so shots can reach flyers (and flyers can shoot down).
+        var flight = Math.max(0.15, Math.abs(e.x - from.x) / 240);
         arena.projectiles.push({
-          owner: f, x: from.x, y: from.y, vx: f.dir * 240,
+          owner: f, x: from.x, y: from.y, vx: f.dir * 240, vy: Math.max(-200, Math.min(200, (e.y - e.h / 2 - from.y) / flight)),
           left: m.range + 40, damage: m.damage, knockback: m.knockback, color: f.mainColor, orb: f.strikeStyle === "cast"
         });
         arena.effects.push({ kind: "muzzle", x: from.x, y: from.y, dir: f.dir, t: 0.08 });
@@ -62,6 +69,7 @@ var Game = window.Game || (window.Game = {});
       fire: function (f, e, arena, m) {
         f.dash = { t: 0.3, move: m, hit: false };
         f.vx = f.dir * (m.range / 0.3 + 60);
+        if (f.flies) f.vy = (e.y - f.y) / 0.3; // flyers dive straight at the target
       }
     },
     shield: {
@@ -91,10 +99,10 @@ var Game = window.Game || (window.Game = {});
     },
     slam: {
       windup: 0.2,
-      canUse: function (f, e, m) { return f.onGround && gap(f, e) <= m.range * 2.5; },
+      canUse: function (f, e, m) { return (f.onGround || f.flies) && gap(f, e) <= m.range * 2.5; },
       fire: function (f, e, arena, m) {
         f.slam = m;
-        f.vy = -380;
+        f.vy = f.flies ? 200 : -380; // flyers dive-bomb from above
         f.vx = f.dir * Math.min(260, Math.max(0, gap(f, e)) * 1.6 + 40);
         f.onGround = false;
       },
