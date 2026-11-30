@@ -32,7 +32,7 @@ Two players each paint a fighter. An AI (Claude) looks at each drawing, redraws 
 
 ## How to play with the Claude forge
 - In a terminal in this folder: `python3 server.py`, then open http://localhost:8000
-- Needs Claude Code installed and logged in on this computer. Each fighter takes ~1.5-2 min (P1's forge runs while P2 draws).
+- Needs Claude Code installed and logged in on this computer. Each fighter takes ~15-20 s (P1's forge runs while P2 draws).
 - Live Server / GitHub Pages still work, but in test mode (no AI).
 - With Claude fighters, the round loser powers up (+15% HP) without redrawing (no second forge wait).
 
@@ -68,11 +68,8 @@ Two players each paint a fighter. An AI (Claude) looks at each drawing, redraws 
 ## Ideas / next steps
 - Sounds, pixel font, title name.
 
-## In progress: puppet animation (decided 2026-11-29, not finished)
-- Goal: more animation, faster forge. Claude (Sonnet, one call) draws each fighter ONCE, cut into parts on a fixed skeleton; the game animates the parts.
-- Done: `js/rig_templates.js` (skeletons for biped, quadruped, blob, flyer; not loaded yet, game unchanged).
-- Still to do:
-  1. `server.py`: one-call forge with `--model sonnet`, returns `parts` (SVG per part) + moves with a `style` (slash, overhead, thrust, shoot, punch, kick, spin, headbutt, stomp, whip, bite, tailwhip, cast, wingbeat, bodyslam).
-  2. `js/rig.js`: render parts, compute part matrices from pivots, plant feet on the ground, procedural animations (idle, walk, jump, block, hurt, KO fall, victory, taunt + weapon-specific attacks).
-  3. Fighter/arena: weapon trails, dash afterimages, camera zoom on big hits, squash and stretch, muzzle flash; animated previews on the forge screen and intro cards.
-  4. Re-forge the knight and elephant demo fighters as puppets; measure the forge time.
+## Puppet fighters (current)
+- Claude (Sonnet, one call, ~15-20 s) draws each fighter ONCE, cut into parts on a skeleton (`js/rig_templates.js`: biped, quadruped, blob, flyer). `js/rig.js` animates the parts: idle, walk, jump, block, hurt, KO fall, taunt, victory, and weapon-specific attacks (slash, overhead, thrust, shoot, punch, kick, spin, headbutt, stomp, whip, bite, tailwhip, cast, wingbeat, bodyslam).
+- Effects: weapon trails, dash afterimages, camera zoom on big hits and KOs, squash and stretch, muzzle flash, magic glow.
+- Model: `FORGE_MODEL` environment variable (default `sonnet`).
+- The older 7-frame pose fighters (`js/poses.js`) still work but are no longer produced.
