@@ -18,7 +18,7 @@ Two players each paint a fighter. An AI (Claude) looks at each drawing, redraws 
 - **Test mode (no AI):** stats from shape/colour; facing guessed from the side with the longer sticking-out part.
 - **Balance:** the AI judges fully freely. The game only clamps values so nothing breaks. (Sim test: ~19% of fights end in under 5s; accepted.)
 - **Fight:** pure watching, no player input. Side-view stage with floor, gravity, knockback and projectiles. Internal resolution 400×300, shown at 2× (800×600).
-- **Match:** best of 3, 30-second rounds. When time runs out, more health wins. The round loser gets 10 extra seconds to add to their drawing: the sprite updates instantly, stats are kept plus a small fixed bonus (no new AI call).
+- **Match:** best of 3, 30-second rounds. When time runs out, more health wins. Fighters stay unchanged between rounds (no redraw or power-up for now).
 - **Style:** retro pixel / arcade.
 
 ### Update: AI-made fighters (decided, not built yet)
@@ -34,7 +34,6 @@ Two players each paint a fighter. An AI (Claude) looks at each drawing, redraws 
 - In a terminal in this folder: `python3 server.py`, then open http://localhost:8000
 - Needs Claude Code installed and logged in on this computer. Each fighter takes ~15-20 s (P1's forge runs while P2 draws).
 - Live Server / GitHub Pages still work, but in test mode (no AI).
-- With Claude fighters, the round loser powers up (+15% HP) without redrawing (no second forge wait).
 
 ## Controls
 - Mouse: draw (colours, 2 brush sizes, eraser, clear, "Done!")

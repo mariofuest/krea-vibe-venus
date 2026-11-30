@@ -10,16 +10,13 @@ var Game = window.Game || (window.Game = {});
   var WORLD = Game.WORLD;
 
   var DRAW_SECONDS = 60;
-  var REDRAW_SECONDS = 10;
   var ROUND_SECONDS = 30;
   var WINS_NEEDED = 2;
-  var REDRAW_BONUS = 1.15; // health bonus for the loser of a round
   var STEP = 1 / 60;
 
   var state = "title", stateT = 0;
   var players = [], arena = null, round = 1, lastResult = null, acc = 0;
   var autoplay = false; // demo mode: no input needed
-  var powerUp = null;   // player who powered up after losing a round (shown on the intro screen)
 
   function setState(s) { state = s; stateT = 0; }
 
@@ -65,7 +62,6 @@ var Game = window.Game || (window.Game = {});
   }
 
   function startRound() {
-    powerUp = null;
     arena = new Game.Arena(
       new Game.Fighter(players[0].spec, players[0].pix, 0, players[0].bonus),
       new Game.Fighter(players[1].spec, players[1].pix, 1, players[1].bonus),
@@ -84,25 +80,7 @@ var Game = window.Game || (window.Game = {});
   function afterRound() {
     if (players[0].wins >= WINS_NEEDED || players[1].wins >= WINS_NEEDED) return setState("matchEnd");
     round++;
-    var loser = lastResult.winner >= 0 ? players[1 - lastResult.winner] : null;
-    if (!loser || autoplay) return setState("intro");
-    // Claude-forged fighters keep their poses: the loser powers up without redrawing (no new forge wait).
-    if (loser.pix.posed) {
-      loser.bonus *= REDRAW_BONUS;
-      powerUp = loser;
-      return setState("intro");
-    }
-    setState("drawing");
-    Game.Paint.open({
-      title: loser.label + ": " + REDRAW_SECONDS + "s to power up!",
-      seconds: REDRAW_SECONDS,
-      drawing: loser.drawing,
-      onDone: function (drawing) {
-        setDrawing(loser, drawing);
-        loser.bonus *= REDRAW_BONUS;
-        setState("intro");
-      }
-    });
+    setState("intro"); // fighters stay exactly as forged for the whole match
   }
 
   function advance() {
@@ -195,7 +173,6 @@ var Game = window.Game || (window.Game = {});
       Game.UI.card(ctx, players[1], WORLD.W - 190, 1);
       T(ctx, "ROUND " + round, cx, 20, 16, "#ffd23f", "center");
       T(ctx, "VS", cx, 150, 20, "#fff", "center");
-      if (powerUp) T(ctx, powerUp.label + " POWERS UP! +15% HP", cx, 278, 11, "#5f5", "center");
       if (!autoplay && Math.floor(stateT * 2) % 2 === 0) T(ctx, "SPACE to fight!", cx, 288, 11, "#4fc3ff", "center");
     } else if (state === "fight" || state === "roundEnd") {
       arena.draw(ctx);
