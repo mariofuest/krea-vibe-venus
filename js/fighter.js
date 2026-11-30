@@ -40,7 +40,17 @@ Game.WORLD = { W: 400, H: 300, FLOOR: 268, GRAVITY: 1000, SCALE: 2 };
     this.slam = null;
     this.shieldT = 0;
     this.strikeT = 0;
+    this.strikeTotal = 0.3;
     this.strikePose = "strike";
+    this.strikeStyle = null;
+    // Puppet animation state.
+    this.walkPhase = 0;
+    this.landT = 0;
+    this.tauntT = 0;
+    this.koT = 0;
+    this.won = false;
+    this.trail = [];
+    this.tipWorld = null;
     this.flashT = 0;
     this.squashT = 0;
     this.retreatT = 0;
@@ -63,8 +73,12 @@ Game.WORLD = { W: 400, H: 300, FLOOR: 268, GRAVITY: 1000, SCALE: 2 };
       if (score > bestScore) { bestScore = score; best = i; }
     });
     if (best >= 0) {
-      var move = this.spec.moves[best];
-      this.action = { move: move, index: best, t: Game.Moves[move.type].windup };
+      var move = this.spec.moves[best], windup = Game.Moves[move.type].windup, style = null;
+      if (this.pix.rigged) {
+        style = Game.rigStyle(this.pix.rig.bodyType, move);
+        windup = Math.max(windup, 0.3); // puppets get a readable wind-up
+      }
+      this.action = { move: move, index: best, t: windup, total: windup, style: style };
     }
   };
 
@@ -75,6 +89,10 @@ Game.WORLD = { W: 400, H: 300, FLOOR: 268, GRAVITY: 1000, SCALE: 2 };
     this.shieldT -= dt;
     this.strikeT -= dt;
     this.retreatT -= dt;
+    this.landT -= dt;
+    this.tauntT -= dt;
+    if (this.hp <= 0) this.koT += dt;
+    this.walkPhase += Math.abs(this.vx) * dt * 0.12;
     for (var i = 0; i < this.cool.length; i++) this.cool[i] -= dt;
 
     var alive = this.hp > 0 && enemy.hp > 0;
@@ -88,8 +106,9 @@ Game.WORLD = { W: 400, H: 300, FLOOR: 268, GRAVITY: 1000, SCALE: 2 };
         var a = this.action;
         this.action = null;
         this.cool[a.index] = a.move.cooldown;
-        this.strikeT = 0.3;
+        this.strikeTotal = this.strikeT = this.pix.rigged ? 0.45 : 0.3;
         this.strikePose = a.move.pose || "strike";
+        this.strikeStyle = a.style;
         Game.Moves[a.move.type].fire(this, enemy, arena, a.move);
         if (this.spec.personality === "defensive" && a.move.type !== "dash") this.retreatT = 0.5;
       }
@@ -104,7 +123,9 @@ Game.WORLD = { W: 400, H: 300, FLOOR: 268, GRAVITY: 1000, SCALE: 2 };
     // Walking toward the preferred distance (only when not stunned, attacking or flying).
     if (alive && !this.action && !this.dash && !this.slam && this.squashT <= 0 && this.onGround) {
       var g = Game.gap(this, enemy), target = 0;
-      if (this.retreatT > 0) target = -this.dir * this.walk;
+      if (this.pix.rigged && this.tauntT <= 0 && g > 110 && Math.random() < dt * 0.12) this.tauntT = 0.9;
+      if (this.tauntT > 0) target = 0;
+      else if (this.retreatT > 0) target = -this.dir * this.walk;
       else if (g > this.desired + 8) target = this.dir * this.walk;
       else if (g < this.desired - 20) target = -this.dir * this.walk * 0.6;
       var p = this.spec.personality;
@@ -131,6 +152,7 @@ Game.WORLD = { W: 400, H: 300, FLOOR: 268, GRAVITY: 1000, SCALE: 2 };
     this.y += this.vy * dt;
     if (this.y >= WORLD.FLOOR) {
       if (!this.onGround && this.vy > 250) arena.dust(this.x, this.w);
+      if (!this.onGround && this.vy > 150) this.landT = 0.12;
       this.y = WORLD.FLOOR;
       this.vy = 0;
       if (!this.onGround && this.slam) {
@@ -179,7 +201,75 @@ Game.WORLD = { W: 400, H: 300, FLOOR: 268, GRAVITY: 1000, SCALE: 2 };
     }
   };
 
+  function fallEase(p) { return p < 0.7 ? (p / 0.7) * (p / 0.7) : 1 - 0.08 * Math.sin((p - 0.7) / 0.3 * Math.PI); }
+
+  // Puppet fighters: pose the parts, then add afterimages, weapon trails, glow and the shield bubble.
+  P.drawRig = function (ctx) {
+    var self = this, rig = this.pix.rig, k = rig.k, pose = Game.rigPose(this);
+    var fall = this.hp <= 0 ? fallEase(Math.min(1, this.koT / 0.45)) : 0;
+    ctx.fillStyle = "rgba(0,0,0,0.35)";
+    ctx.beginPath();
+    ctx.ellipse(this.x, WORLD.FLOOR + 1, this.w / 2, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    function one(offset, alpha, flash) {
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.globalAlpha = alpha;
+      ctx.translate(self.x + offset, self.y);
+      if (fall) ctx.rotate(-Math.PI / 2 * self.dir * fall);
+      ctx.scale(self.dir * k, k);
+      ctx.translate(-48, -94);
+      var mats = Game.drawRig(ctx, rig, pose, flash);
+      ctx.restore();
+      return mats;
+    }
+    if (this.dash || (this.slam && !this.onGround)) {
+      for (var i = 3; i >= 1; i--) one(-this.dir * i * 10, 0.12 * (4 - i), true);
+    }
+    var mats = one(0, 1, this.flashT > 0);
+
+    var tipId = rig.parts.weapon ? "weapon" : (rig.parts.appendage ? "appendage" : "head");
+    var tip = Game.rigTip(rig, mats, tipId);
+    this.tipWorld = tip && !fall ? { x: this.x + this.dir * (tip[0] - 48) * k, y: this.y + (tip[1] - 94) * k } : null;
+
+    var info = this.strikeT > 0 && this.strikeStyle ? Game.rigStyleInfo(rig.bodyType, this.strikeStyle) : {};
+    if (info.trail && this.tipWorld) this.trail.push({ x: this.tipWorld.x, y: this.tipWorld.y, t: this.t });
+    this.trail = this.trail.filter(function (p) { return self.t - p.t < 0.14; });
+    for (var j = 1; j < this.trail.length; j++) {
+      var a = this.trail[j - 1], b = this.trail[j], f = j / this.trail.length;
+      ctx.strokeStyle = "rgba(255,255,255," + (0.85 * f) + ")";
+      ctx.lineWidth = 1 + 5 * f;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    }
+
+    var casting = this.action && this.action.style && Game.rigStyleInfo(rig.bodyType, this.action.style).glow;
+    if (casting && this.tipWorld) {
+      var r = 4 + 6 * (1 - this.action.t / this.action.total) + Math.sin(this.t * 40);
+      ctx.fillStyle = "rgba(255,240,120,0.5)";
+      ctx.beginPath();
+      ctx.arc(this.tipWorld.x, this.tipWorld.y, r + 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fff";
+      ctx.beginPath();
+      ctx.arc(this.tipWorld.x, this.tipWorld.y, r * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (this.shieldT > 0) {
+      ctx.strokeStyle = "rgba(140,200,255," + (0.4 + 0.2 * Math.sin(this.t * 20)) + ")";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(this.x, this.y - this.h / 2, this.w / 2 + 6, this.h / 2 + 6, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  };
+
   P.draw = function (ctx) {
+    if (this.pix.rigged) return this.drawRig(ctx);
     if (this.pix.posed) return this.drawPosed(ctx);
     var box = this.pix.box;
     var bw = box.x1 - box.x0 + 1, bh = box.y1 - box.y0 + 1;

@@ -25,7 +25,10 @@ var Game = window.Game || (window.Game = {});
     arena.shake = Math.min(10, arena.shake + 1 + damage / 5);
     arena.hitstop = Math.max(arena.hitstop, 0.04 + damage / 300);
     arena.burst(target.x - dir * target.w * 0.3, target.y - target.h * 0.55, attacker.mainColor, 6 + Math.round(damage / 2));
-    if (damage >= 15) arena.flash = 0.08;
+    if (damage >= 15) {
+      arena.flash = 0.08;
+      arena.zoom = { t: 0.3, x: target.x, y: target.y - target.h / 2 };
+    }
     arena.popup("-" + damage, target.x, target.y - target.h - 6, target.shieldT > 0 ? "#8cf" : "#ff5050");
     return damage;
   };
@@ -44,10 +47,12 @@ var Game = window.Game || (window.Game = {});
       windup: 0.25,
       canUse: function (f, e, m) { return gap(f, e) <= m.range; },
       fire: function (f, e, arena, m) {
+        var from = f.tipWorld || { x: f.x + f.dir * f.w / 2, y: f.y - f.h * 0.6 };
         arena.projectiles.push({
-          owner: f, x: f.x + f.dir * f.w / 2, y: f.y - f.h * 0.6, vx: f.dir * 220,
-          left: m.range + 40, damage: m.damage, knockback: m.knockback, color: f.mainColor
+          owner: f, x: from.x, y: from.y, vx: f.dir * 240,
+          left: m.range + 40, damage: m.damage, knockback: m.knockback, color: f.mainColor, orb: f.strikeStyle === "cast"
         });
+        arena.effects.push({ kind: "muzzle", x: from.x, y: from.y, dir: f.dir, t: 0.08 });
       }
     },
     dash: {

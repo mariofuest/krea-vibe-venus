@@ -136,13 +136,15 @@ var Game = window.Game || (window.Game = {});
     forge(players[1]);
     waitForForge();
   };
-  Game.startForgedDemo = function (specs) {
+  Game.startForgedDemo = function (all, shuffle) {
     autoplay = true;
-    restartDemo = function () { Game.startForgedDemo(specs); };
+    restartDemo = function () { Game.startForgedDemo(all, shuffle); };
+    var specs = all.slice();
+    if (shuffle) specs.sort(function () { return Math.random() - 0.5; });
     players = [newPlayer(0), newPlayer(1)];
     round = 1;
     players.forEach(function (p, i) {
-      p.forge = Game.posePix(specs[i]).then(function (pix) {
+      p.forge = (specs[i].parts ? Game.rigPix(specs[i]) : Game.posePix(specs[i])).then(function (pix) {
         p.pix = pix;
         p.spec = Game.cleanSpec(specs[i], pix);
       });
@@ -206,7 +208,8 @@ var Game = window.Game || (window.Game = {});
       stars();
       var w = players[0].wins >= WINS_NEEDED ? 0 : 1;
       T(ctx, "CHAMPION", cx, 50, 26, "#ffd23f", "center");
-      ctx.drawImage(players[w].pix.sprite, cx - 64, 75, 128, 128);
+      if (players[w].pix.rigged) Game.drawRigPreview(ctx, players[w].pix, cx, 205, 130, stateT, "won");
+      else ctx.drawImage(players[w].pix.sprite, cx - 64, 75, 128, 128);
       T(ctx, players[w].spec.name, cx, 220, 16, Game.UI.PLAYER_COLORS[w], "center");
       T(ctx, players[w].label + " wins " + players[w].wins + "-" + players[1 - w].wins, cx, 242, 11, "#fff", "center");
       if (!autoplay) T(ctx, "SPACE for a new match", cx, 280, 11, "#4fc3ff", "center");
@@ -224,5 +227,5 @@ var Game = window.Game || (window.Game = {});
   requestAnimationFrame(loop);
 
   if (/[?&]demo=doodles/.test(location.search)) Game.startDemo.apply(null, Game.demoDrawings());
-  else if (/[?&]demo/.test(location.search)) Game.startForgedDemo(Game.DEMO_FIGHTERS);
+  else if (/[?&]demo/.test(location.search)) Game.startForgedDemo(Game.DEMO_FIGHTERS, true);
 })();

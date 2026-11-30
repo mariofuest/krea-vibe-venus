@@ -68,7 +68,8 @@ var Game = window.Game || (window.Game = {});
     var mirror = spec.facing === (i === 0 ? "right" : "left") ? 1 : -1;
     ctx.translate(x + w / 2, 62);
     ctx.scale(mirror, 1);
-    ctx.drawImage(pix.sprite, -32, 0, 64, 64);
+    if (pix.rigged) Game.drawRigPreview(ctx, pix, 0, 66, 68, performance.now() / 1000 + i, "idle");
+    else ctx.drawImage(pix.sprite, -32, 0, 64, 64);
     ctx.restore();
     text(ctx, spec.name, x + w / 2, 138, 12, "#fff", "center");
     wrap(ctx, "\"" + spec.taunt + "\"", w - 16, 9).slice(0, 2).forEach(function (l, k) {
@@ -82,19 +83,6 @@ var Game = window.Game || (window.Game = {});
     ];
     spec.moves.forEach(function (m) { lines.push("> " + m.name + " (" + m.type + ")"); });
     lines.forEach(function (l, k) { text(ctx, l, x + 10, 184 + k * 13, 9, k < 3 ? "#ffd23f" : "#fff"); });
-  }
-
-  var POSE_ORDER = ["idle", "walk1", "walk2", "windup", "strike", "block", "hurt"];
-
-  // Turns pose SVGs into images as they arrive, so the forge screen can show them.
-  function thumbs(progress) {
-    progress.thumbs = progress.thumbs || {};
-    Object.keys(progress.poses || {}).forEach(function (k) {
-      if (progress.thumbs[k] !== undefined) return;
-      progress.thumbs[k] = null;
-      Game.loadSvg(progress.poses[k]).then(function (img) { progress.thumbs[k] = img; });
-    });
-    return progress.thumbs;
   }
 
   // The forge screen: both players' drawings, what Claude made of them, and poses popping in one by one.
@@ -113,36 +101,35 @@ var Game = window.Game || (window.Game = {});
         ctx.fillRect(x + 10, 62, 56, 56);
         ctx.drawImage(p.drawing, x + 10, 62, 56, 56);
       }
-      var tb = thumbs(pr), done = p.spec ? 7 : Object.keys(pr.poses || {}).length;
       var status, sub = "";
       if (p.spec && (!pr.claude || pr.failed)) status = "Ready! (test mode)";
       else if (p.spec) status = "Ready to fight!";
       else if (!pr.claude) status = "Waiting...";
-      else if (!pr.spec) { status = "Reading your"; sub = "drawing" + ".".repeat(1 + Math.floor(t * 3) % 3); }
-      else { status = "Drawing poses"; sub = done + " / 7"; }
+      else { status = "Forging"; sub = "your fighter" + ".".repeat(1 + Math.floor(t * 3) % 3); }
       text(ctx, status, x + 72, 78, 10, p.spec ? "#5f5" : "#fff");
       if (sub) text(ctx, sub, x + 72, 92, 10, "#fff");
       if (pr.startedAt && !p.spec) text(ctx, Math.floor((performance.now() - pr.startedAt) / 1000) + "s", x + 72, 108, 9, "#888");
-      if (pr.spec) {
-        text(ctx, pr.spec.name || "", x + w / 2, 132, 12, "#ffd23f", "center");
-        wrap(ctx, pr.spec.what || "", w - 16, 9).slice(0, 2).forEach(function (l, k) {
+      if (p.spec) {
+        text(ctx, p.spec.name, x + w / 2, 132, 12, "#ffd23f", "center");
+        wrap(ctx, p.spec.what || "", w - 16, 9).slice(0, 2).forEach(function (l, k) {
           text(ctx, l, x + w / 2, 147 + k * 11, 9, "#ccc", "center");
         });
       }
-      // Pose slots: 4 on top, 3 below; each fills in when its pose arrives.
-      POSE_ORDER.forEach(function (k, j) {
-        var sx = x + 12 + (j < 4 ? j : j - 4 + 0.5) * 40, sy = j < 4 ? 172 : 214, img = tb[k];
-        ctx.fillStyle = img ? "#2e2050" : "#1a1430";
-        ctx.fillRect(sx, sy, 36, 38);
-        if (img) {
-          var pop = Math.min(1, (pr.popT = pr.popT || {}, pr.popT[k] = pr.popT[k] || t, (t - pr.popT[k]) * 5));
-          var s = 36 * (0.6 + 0.4 * pop);
-          ctx.drawImage(img, sx + 18 - s / 2, sy + 19 - s / 2, s, s);
-        } else if (pr.spec) {
-          ctx.fillStyle = "#ffd23f";
-          ctx.fillRect(sx + 16, sy + 17 + Math.round(Math.sin(t * 8 + j) * 3), 4, 4);
+      // The finished fighter shows off; until then, sparks fly in its spot.
+      if (p.spec && p.pix.rigged) {
+        ctx.save();
+        ctx.translate(x + w / 2, 0);
+        if (i === 1) ctx.scale(-1, 1);
+        Game.drawRigPreview(ctx, p.pix, 0, 254, 92, t + i, Math.floor(t / 2.5) % 2 ? "won" : "taunt");
+        ctx.restore();
+      } else if (p.spec) {
+        ctx.drawImage(p.pix.sprite, x + w / 2 - 40, 172, 80, 80);
+      } else {
+        for (var k = 0; k < 6; k++) {
+          ctx.fillStyle = k % 2 ? "#ffd23f" : "#ff8030";
+          ctx.fillRect(x + w / 2 + Math.round(Math.cos(t * 3 + k) * 30), 214 + Math.round(Math.sin(t * 5 + k * 2) * 22), 3, 3);
         }
-      });
+      }
     });
     // A hammer striking sparks off an anvil in the middle.
     var hit = (t * 1.5) % 1 < 0.15;

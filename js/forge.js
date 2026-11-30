@@ -41,6 +41,7 @@ var Game = window.Game || (window.Game = {});
         name: text(m.name, m.type, 20),
         type: m.type,
         pose: POSE_NAMES.indexOf(m.pose) >= 0 ? m.pose : "strike",
+        style: typeof m.style === "string" ? m.style : null,
         damage: clamp(m.damage, 1, 40, d.damage),
         range: clamp(m.range, 10, 250, d.range),
         cooldown: clamp(m.cooldown, 0.3, 6, d.cooldown),
@@ -51,6 +52,7 @@ var Game = window.Game || (window.Game = {});
     return {
       name: text(s.name, "Nameless", 24),
       what: text(s.what, "", 80),
+      bodyType: typeof s.bodyType === "string" ? s.bodyType : "biped",
       size: clamp(s.size, 0.3, 2.2, 1),
       taunt: text(s.taunt, "...", 80),
       facing: s.facing === "left" ? "left" : (s.facing === "right" ? "right" : (pix ? pix.facing : "right")),
@@ -140,8 +142,8 @@ var Game = window.Game || (window.Game = {});
 
   function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
-  // Sends the drawing to Claude and polls until all poses are drawn.
-  // progress (an object the forge screen reads) gets: status, spec, poses (SVG strings as they arrive).
+  // Sends the drawing to Claude and polls until the puppet is forged.
+  // progress (an object the forge screen reads) gets: status, spec.
   function claudeForge(drawing, progress) {
     return fetch("api/forge", {
       method: "POST",
@@ -153,7 +155,6 @@ var Game = window.Game || (window.Game = {});
         return fetch("api/forge/" + job.id, { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (st) {
           progress.status = st.status;
           progress.spec = st.spec;
-          progress.poses = st.poses || {};
           if (st.status === "error") throw new Error(st.error);
           if (st.status === "done") return st;
           return wait(1000).then(poll);
@@ -162,11 +163,10 @@ var Game = window.Game || (window.Game = {});
       return poll();
     }).then(function (st) {
       var raw = st.spec;
-      raw.poses = st.poses;
       raw.facing = "right";
-      return Game.posePix(raw).then(function (posed) {
-        if (!posed) throw new Error("poses could not be drawn");
-        return { spec: Game.cleanSpec(raw, posed), pix: posed };
+      return Game.rigPix(raw).then(function (rigged) {
+        if (!rigged) throw new Error("the puppet parts could not be drawn");
+        return { spec: Game.cleanSpec(raw, rigged), pix: rigged };
       });
     });
   }

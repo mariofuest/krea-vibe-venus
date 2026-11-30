@@ -99,7 +99,13 @@ var Game = window.Game || (window.Game = {});
     var f = this.fighters;
     this.flash = Math.max(0, this.flash - dt);
     if (this.hitstop > 0) { this.hitstop -= dt; return null; }
-    if (this.introT > 0) { this.introT -= dt; return null; }
+    if (this.introT > 0) {
+      // Entrance: both fighters show off while the announcer shouts.
+      this.introT -= dt;
+      f.forEach(function (fi) { fi.t += dt; if (fi.pix.rigged) fi.tauntT = 0.15; });
+      return null;
+    }
+    if (this.zoom) { this.zoom.t -= dt; if (this.zoom.t <= 0) this.zoom = null; }
     dt *= this.slow;
     this.particles = this.particles.filter(function (p) {
       p.t -= dt;
@@ -154,7 +160,12 @@ var Game = window.Game || (window.Game = {});
       }
       if (this.result) {
         this.endT = 1.5;
-        if (this.result.ko) { this.slow = 0.3; this.shake = 10; this.flash = 0.15; }
+        if (this.result.ko) {
+          this.slow = 0.3; this.shake = 10; this.flash = 0.15;
+          var loser = f[this.result.winner === 0 ? 1 : 0];
+          this.zoom = { t: 0.8, x: loser.x, y: loser.y - loser.h / 2 };
+        }
+        if (this.result.winner >= 0) f[this.result.winner].won = true;
       }
     } else {
       this.endT -= dt;
@@ -167,12 +178,30 @@ var Game = window.Game || (window.Game = {});
     if (!background) background = buildBackground();
     ctx.save();
     if (this.shake > 0) ctx.translate(Math.round((Math.random() - 0.5) * this.shake), Math.round((Math.random() - 0.5) * this.shake));
+    if (this.zoom) {
+      // Punch-in camera on big hits and knockouts (scaling >= 1 around a point on screen keeps it covered).
+      var z = 1 + 0.14 * Math.min(1, this.zoom.t / 0.25);
+      ctx.translate(this.zoom.x, this.zoom.y);
+      ctx.scale(z, z);
+      ctx.translate(-this.zoom.x, -this.zoom.y);
+    }
     ctx.drawImage(background, 0, 0);
     // The fighter who is knocked out is drawn first so the winner stands in front.
     var order = this.fighters.slice().sort(function (a, b) { return (a.hp > 0) - (b.hp > 0); });
     order.forEach(function (f) { f.draw(ctx); });
 
     this.projectiles.forEach(function (p) {
+      if (p.orb) {
+        ctx.fillStyle = "rgba(255,240,120,0.45)";
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 7 + Math.sin(p.x) * 1.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#fff";
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+        ctx.fill();
+        return;
+      }
       ctx.fillStyle = p.color;
       ctx.fillRect(Math.round(p.x) - 4, Math.round(p.y) - 3, 8, 6);
       ctx.fillStyle = "#fff";
@@ -201,6 +230,15 @@ var Game = window.Game || (window.Game = {});
         ctx.arc(e.x, e.y, e.r * (1.3 - e.t), 0, Math.PI * 2);
         ctx.stroke();
         ctx.globalAlpha = 1;
+      } else if (e.kind === "muzzle") {
+        ctx.fillStyle = "#fff6a0";
+        ctx.beginPath();
+        ctx.moveTo(e.x, e.y - 5);
+        ctx.lineTo(e.x + e.dir * 14, e.y);
+        ctx.lineTo(e.x, e.y + 5);
+        ctx.fill();
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(Math.round(e.x) - 2, Math.round(e.y) - 2, 4, 4);
       } else if (e.kind === "text") {
         Game.UI.text(ctx, e.text, e.x, e.y, 12, e.color, "center");
       }

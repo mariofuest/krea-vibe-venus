@@ -2,7 +2,7 @@
 // Claude draws each part around these joints in the REST pose (standing upright, arms and legs hanging straight down);
 // the game then rotates parts around their pivots to animate.
 // Parts are listed in drawing order (back to front). "end" = where the next joint / foot is. "feet": parts whose end touches the ground.
-// server.py reads this file too (the JSON between the first "{" and the last "}"), so keep it plain JSON.
+// server.py reads this file too (the JSON after "Game.RIG_TEMPLATES ="), so keep it plain JSON.
 
 var Game = window.Game || (window.Game = {});
 
