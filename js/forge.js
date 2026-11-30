@@ -53,6 +53,7 @@ var Game = window.Game || (window.Game = {});
       name: text(s.name, "Nameless", 24),
       what: text(s.what, "", 80),
       bodyType: typeof s.bodyType === "string" ? s.bodyType : "biped",
+      sound: s.sound && typeof s.sound === "object" ? s.sound : null,
       size: clamp(s.size, 0.3, 2.2, 1),
       taunt: text(s.taunt, "...", 80),
       facing: s.facing === "left" ? "left" : (s.facing === "right" ? "right" : (pix ? pix.facing : "right")),

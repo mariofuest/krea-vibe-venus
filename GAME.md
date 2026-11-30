@@ -35,8 +35,14 @@ Two players each paint a fighter. An AI (Claude) looks at each drawing, redraws 
 - Needs Claude Code installed and logged in on this computer. Each fighter takes ~15-20 s (P1's forge runs while P2 draws).
 - Live Server / GitHub Pages still work, but in test mode (no AI).
 
+## Sound (`js/sound.js`)
+- All sounds generated in the browser (retro style, no files). Each fighter has a sound profile (voice, weapon, footsteps, signature sound) picked by Claude in the forge, or guessed from its description.
+- Announcer and spoken taunts use the browser's built-in speech voice. Chiptune music speeds up in the last 10 s; crowd cheers on big hits and KOs.
+- M mutes (remembered in the browser).
+
 ## Controls
 - Mouse: draw (colours, 2 brush sizes, eraser, clear, "Done!")
+- M: sound on/off
 - Space / Enter / click: continue between screens
 - `index.html?demo`: two built-in doodles fight on their own (for testing)
 

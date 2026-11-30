@@ -58,10 +58,16 @@ var Game = window.Game || (window.Game = {});
 
   function waitForForge() {
     setState("forging");
-    Promise.all(players.map(function (p) { return p.forge; })).then(function () { setState("intro"); });
+    Promise.all(players.map(function (p) { return p.forge; })).then(function () {
+      setState("intro");
+      // Each fighter introduces itself in its own voice (only before the first round).
+      if (round === 1) players.forEach(function (p) { Game.Sound.taunt(p.spec); });
+    });
   }
 
   function startRound() {
+    Game.Sound.announce("Round " + round + ". Fight!");
+    Game.Sound.musicStart();
     arena = new Game.Arena(
       new Game.Fighter(players[0].spec, players[0].pix, 0, players[0].bonus),
       new Game.Fighter(players[1].spec, players[1].pix, 1, players[1].bonus),
@@ -78,7 +84,13 @@ var Game = window.Game || (window.Game = {});
   }
 
   function afterRound() {
-    if (players[0].wins >= WINS_NEEDED || players[1].wins >= WINS_NEEDED) return setState("matchEnd");
+    if (players[0].wins >= WINS_NEEDED || players[1].wins >= WINS_NEEDED) {
+      var champ = players[players[0].wins >= WINS_NEEDED ? 0 : 1];
+      Game.Sound.musicStop();
+      Game.Sound.jingle();
+      Game.Sound.announce(champ.spec.name + " wins!");
+      return setState("matchEnd");
+    }
     round++;
     setState("intro"); // fighters stay exactly as forged for the whole match
   }
@@ -91,6 +103,7 @@ var Game = window.Game || (window.Game = {});
   }
 
   window.addEventListener("keydown", function (e) {
+    if (e.key === "m" || e.key === "M") Game.Sound.toggleMute();
     if (Game.Paint.isOpen()) return;
     if (e.key === " " || e.key === "Enter") {
       e.preventDefault();
@@ -162,6 +175,7 @@ var Game = window.Game || (window.Game = {});
       T(ctx, "The forge brings them to life.", cx, 156, 11, "#fff", "center");
       T(ctx, "Then they battle - best of 3!", cx, 172, 11, "#fff", "center");
       if (Math.floor(stateT * 2) % 2 === 0) T(ctx, "Press SPACE or click to start", cx, 220, 12, "#4fc3ff", "center");
+      T(ctx, "M: sound " + (Game.Sound.isMuted() ? "OFF" : "ON"), cx, 262, 9, "#aaa", "center");
       if (Game.claudeOn) T(ctx, "Claude forge: ON", cx, 280, 9, "#5f5", "center");
       else T(ctx, "Test mode (no AI) - start with: python3 server.py", cx, 280, 9, "#888", "center");
     } else if (state === "forging") {

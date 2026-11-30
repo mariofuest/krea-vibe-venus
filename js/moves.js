@@ -12,7 +12,7 @@ var Game = window.Game || (window.Game = {});
   // Deals damage with shield, defense and knockback applied. Returns the damage done.
   Game.hit = function (attacker, target, damage, knockback, arena) {
     if (target.hp <= 0) return 0;
-    var dir = target.x >= attacker.x ? 1 : -1;
+    var dir = target.x >= attacker.x ? 1 : -1, blocked = target.shieldT > 0;
     if (target.shieldT > 0) { damage *= 0.2; knockback *= 0.3; }
     damage *= 1 - target.spec.stats.defense * 0.05;
     damage = Math.max(1, Math.round(damage));
@@ -20,6 +20,7 @@ var Game = window.Game || (window.Game = {});
     var push = knockback * 45 / (0.6 + target.spec.stats.weight * 0.14);
     target.vx += dir * push;
     if (knockback > 0) target.vy = Math.min(target.vy, -knockback * 25);
+    Game.Sound.impact(attacker, target, damage, blocked);
     target.flashT = 0.12;
     target.squashT = 0.2;
     arena.shake = Math.min(10, arena.shake + 1 + damage / 5);

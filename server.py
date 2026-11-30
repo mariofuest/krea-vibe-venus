@@ -45,7 +45,7 @@ STYLES = ["slash", "overhead", "thrust", "shoot", "punch", "kick", "spin", "head
 
 SCHEMA = {
     "type": "object", "additionalProperties": False,
-    "required": ["what", "name", "taunt", "bodyType", "size", "personality", "stats", "moves", "parts"],
+    "required": ["what", "name", "taunt", "bodyType", "size", "personality", "stats", "moves", "sound", "parts"],
     "properties": {
         "what": {"type": "string"},
         "name": {"type": "string"},
@@ -70,6 +70,17 @@ SCHEMA = {
                     "damage": {"type": "number"}, "range": {"type": "number"},
                     "cooldown": {"type": "number"}, "knockback": {"type": "number"},
                 },
+            },
+        },
+        "sound": {
+            "type": "object", "additionalProperties": False,
+            "required": ["voice", "pitch", "weapon", "footstep", "signature"],
+            "properties": {
+                "voice": {"type": "string", "enum": ["deep", "normal", "high", "robot", "growl", "squeak"]},
+                "pitch": {"type": "number"},
+                "weapon": {"type": "string", "enum": ["sword", "blunt", "gun", "laser", "magic", "fist", "trunk", "bite", "boing", "wings", "claws"]},
+                "footstep": {"type": "string", "enum": ["heavy", "normal", "light", "none"]},
+                "signature": {"type": "string", "enum": ["charge", "roar", "trumpet", "zap", "horn", "none"]},
             },
         },
         "parts": {
@@ -107,7 +118,8 @@ Also return:
 - size: height relative to an average human (1.0), e.g. mouse 0.3, wolf 0.8, bear 1.5, elephant 2.0, dragon 2.2.
 - stats fitting what it is: health 30-300 (human ~120, elephant ~280), speed 1-10, weight 1-10, defense 0-10.
 - moves: 2-3 signature moves that fit it. type: melee (close hit), projectile (shoots), dash (charge), shield (block), area (blast around it), heal, slam (jump and crash down). style is the animation: slash, overhead, thrust (swords/spears), shoot (guns), punch, kick, spin, headbutt, stomp, whip (trunk/tentacle/appendage), bite, tailwhip, cast (magic), wingbeat, bodyslam; pick ones its body can do. damage 1-40, range in pixels 10-250 (an arm ~25, a sword ~40, a gun ~200), cooldown 0.3-6 seconds, knockback 0-10.
-- personality: aggressive, defensive, tricky or chaotic.""".replace("{skeleton}", skeleton_text())
+- personality: aggressive, defensive, tricky or chaotic.
+- sound: its retro sound personality. voice: deep, normal, high, robot, growl or squeak; pitch 0.5-2 (1 = normal); weapon: the sound its attacks make (sword, blunt, gun, laser, magic, fist, trunk, bite, boing, wings, claws); footstep: heavy, normal, light or none (flying/floating); signature: a sound for its strongest move (charge, roar, trumpet, zap, horn or none).""".replace("{skeleton}", skeleton_text())
 
 jobs = {}
 jobs_lock = threading.Lock()

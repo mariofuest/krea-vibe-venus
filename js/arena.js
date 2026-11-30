@@ -64,6 +64,7 @@ var Game = window.Game || (window.Game = {});
     this.flash = 0;    // white screen flash on big hits
     this.slow = 1;     // < 1 during the knockout slow-motion
     this.introT = 1.4; // "READY? FIGHT!" before anyone moves
+    Game.Sound.musicFast(false);
   };
 
   var A = Game.Arena.prototype;
@@ -115,6 +116,7 @@ var Game = window.Game || (window.Game = {});
       return p.t > 0;
     });
     if (!this.endT) this.time = Math.max(0, this.time - dt);
+    if (this.time <= 10 && !this.endT) Game.Sound.musicFast(true);
     for (var i = 0; i < 2; i++) {
       var before = f[i].action;
       f[i].update(dt, f[1 - i], this);
@@ -160,10 +162,13 @@ var Game = window.Game || (window.Game = {});
       }
       if (this.result) {
         this.endT = 1.5;
+        if (!this.result.ko) Game.Sound.announce("Time!");
         if (this.result.ko) {
           this.slow = 0.3; this.shake = 10; this.flash = 0.15;
           var loser = f[this.result.winner === 0 ? 1 : 0];
           this.zoom = { t: 0.8, x: loser.x, y: loser.y - loser.h / 2 };
+          Game.Sound.ko(loser);
+          Game.Sound.announce("K.O.!");
         }
         if (this.result.winner >= 0) f[this.result.winner].won = true;
       }

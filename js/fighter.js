@@ -51,6 +51,12 @@ Game.WORLD = { W: 400, H: 300, FLOOR: 268, GRAVITY: 1000, SCALE: 2 };
     this.won = false;
     this.trail = [];
     this.tipWorld = null;
+    // Sounds: the fighter's voice/weapon/footsteps, and which move gets the signature sound (the hardest-hitting one).
+    this.sound = Game.soundProfile(spec);
+    this.stepCount = 0;
+    var sig = 0;
+    spec.moves.forEach(function (m, i) { if (m.damage > spec.moves[sig].damage) sig = i; });
+    this.signatureMove = sig;
     this.flashT = 0;
     this.squashT = 0;
     this.retreatT = 0;
@@ -79,6 +85,7 @@ Game.WORLD = { W: 400, H: 300, FLOOR: 268, GRAVITY: 1000, SCALE: 2 };
         windup = Math.max(windup, 0.3); // puppets get a readable wind-up
       }
       this.action = { move: move, index: best, t: windup, total: windup, style: style };
+      if (best === this.signatureMove) Game.Sound.signature(this);
     }
   };
 
@@ -93,6 +100,9 @@ Game.WORLD = { W: 400, H: 300, FLOOR: 268, GRAVITY: 1000, SCALE: 2 };
     this.tauntT -= dt;
     if (this.hp <= 0) this.koT += dt;
     this.walkPhase += Math.abs(this.vx) * dt * 0.12;
+    var stepNow = Math.floor(this.walkPhase / Math.PI);
+    if (stepNow !== this.stepCount && this.onGround && Math.abs(this.vx) > 10) Game.Sound.step(this);
+    this.stepCount = stepNow;
     for (var i = 0; i < this.cool.length; i++) this.cool[i] -= dt;
 
     var alive = this.hp > 0 && enemy.hp > 0;
@@ -109,6 +119,7 @@ Game.WORLD = { W: 400, H: 300, FLOOR: 268, GRAVITY: 1000, SCALE: 2 };
         this.strikeTotal = this.strikeT = this.pix.rigged ? 0.45 : 0.3;
         this.strikePose = a.move.pose || "strike";
         this.strikeStyle = a.style;
+        Game.Sound.attack(this, a.style || a.move.style || (a.move.type === "projectile" ? "shoot" : a.move.type));
         Game.Moves[a.move.type].fire(this, enemy, arena, a.move);
         if (this.spec.personality === "defensive" && a.move.type !== "dash") this.retreatT = 0.5;
       }
@@ -152,7 +163,7 @@ Game.WORLD = { W: 400, H: 300, FLOOR: 268, GRAVITY: 1000, SCALE: 2 };
     this.y += this.vy * dt;
     if (this.y >= WORLD.FLOOR) {
       if (!this.onGround && this.vy > 250) arena.dust(this.x, this.w);
-      if (!this.onGround && this.vy > 150) this.landT = 0.12;
+      if (!this.onGround && this.vy > 150) { this.landT = 0.12; Game.Sound.land(this); }
       this.y = WORLD.FLOOR;
       this.vy = 0;
       if (!this.onGround && this.slam) {
