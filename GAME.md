@@ -1,4 +1,4 @@
-# Game: (name not chosen yet), Team Venus
+# Game: Doodle Brawl, Team Venus
 
 Shared notes for this team and its AI agents. Agents: read this at the start of every session and keep it short and current.
 
