@@ -5,54 +5,14 @@ var Game = window.Game || (window.Game = {});
 
 (function () {
   var WORLD = Game.WORLD;
-  var background = null;
-
-  function buildBackground() {
-    var c = document.createElement("canvas");
-    c.width = WORLD.W;
-    c.height = WORLD.H;
-    var g = c.getContext("2d");
-    var bands = ["#1a1430", "#241a40", "#2e2050", "#3a2860", "#4a3070"];
-    for (var i = 0; i < bands.length; i++) {
-      g.fillStyle = bands[i];
-      g.fillRect(0, i * 40, WORLD.W, 40);
-    }
-    g.fillStyle = "#4a3070";
-    g.fillRect(0, 200, WORLD.W, 70);
-    // Stars and a moon.
-    g.fillStyle = "#fff";
-    for (var s = 0; s < 40; s++) g.fillRect((s * 97) % WORLD.W, (s * 53) % 120, 1, 1);
-    g.fillStyle = "#f4e8c0";
-    g.fillRect(320, 30, 24, 24);
-    g.fillStyle = "#1a1430";
-    g.fillRect(332, 30, 12, 8);
-    // Skyline.
-    g.fillStyle = "#140f26";
-    var x = 0, k = 7;
-    while (x < WORLD.W) {
-      var bw = 20 + (k * 13) % 30, bh = 40 + (k * 29) % 70;
-      g.fillRect(x, WORLD.FLOOR - bh, bw, bh);
-      g.fillStyle = "#f0d02055";
-      for (var wy = WORLD.FLOOR - bh + 6; wy < WORLD.FLOOR - 8; wy += 10) {
-        for (var wx = x + 4; wx < x + bw - 4; wx += 8) if ((wx + wy + k) % 3 === 0) g.fillRect(wx, wy, 3, 4);
-      }
-      g.fillStyle = "#140f26";
-      x += bw + 2;
-      k++;
-    }
-    // Floor tiles.
-    g.fillStyle = "#5a3a2a";
-    g.fillRect(0, WORLD.FLOOR, WORLD.W, WORLD.H - WORLD.FLOOR);
-    g.fillStyle = "#3e2618";
-    for (var fx = 0; fx < WORLD.W; fx += 16) g.fillRect(fx, WORLD.FLOOR, 1, WORLD.H - WORLD.FLOOR);
-    g.fillRect(0, WORLD.FLOOR + 14, WORLD.W, 1);
-    g.fillStyle = "#8a5a3a";
-    g.fillRect(0, WORLD.FLOOR, WORLD.W, 2);
-    return c;
-  }
-
-  Game.Arena = function (f0, f1, seconds) {
+  // theme: which stage to fight on (a roster id, see js/stages.js).
+  Game.Arena = function (f0, f1, seconds, theme) {
     this.fighters = [f0, f1];
+    this.theme = theme || "city";
+    this.clock = 0;         // fight time (for combos)
+    this.fxT = 0;           // stage animation time
+    this.superFreeze = null; // { t, total, f, e } while a super banner shows
+    this.comboShow = null;   // { side, n, t }
     this.projectiles = [];
     this.effects = [];
     this.time = seconds;
@@ -98,7 +58,17 @@ var Game = window.Game || (window.Game = {});
 
   A.update = function (dt) {
     var f = this.fighters;
+    this.fxT += dt;
     this.flash = Math.max(0, this.flash - dt);
+    if (this.superFreeze) {
+      // Everything stops while the super banner shows; then the move goes off.
+      var sf = this.superFreeze;
+      sf.t -= dt;
+      sf.f.t += dt;
+      if (sf.f.pix.rigged) sf.f.tauntT = 0.1;
+      if (sf.t <= 0) { this.superFreeze = null; Game.Specials.launch(sf.f, sf.e, this); }
+      return null;
+    }
     if (this.hitstop > 0) { this.hitstop -= dt; return null; }
     if (this.introT > 0) {
       // Entrance: both fighters show off while the announcer shouts.
@@ -108,6 +78,8 @@ var Game = window.Game || (window.Game = {});
     }
     if (this.zoom) { this.zoom.t -= dt; if (this.zoom.t <= 0) this.zoom = null; }
     dt *= this.slow;
+    this.clock += dt;
+    if (this.comboShow) { this.comboShow.t -= dt; if (this.comboShow.t <= 0) this.comboShow = null; }
     this.particles = this.particles.filter(function (p) {
       p.t -= dt;
       p.x += p.vx * dt;
@@ -139,7 +111,7 @@ var Game = window.Game || (window.Game = {});
       p.left -= Math.abs(step);
       var target = f[0] === p.owner ? f[1] : f[0];
       if (Math.abs(p.x - target.x) < target.w / 2 && p.y > target.y - target.h && p.y < target.y) {
-        Game.hit(p.owner, target, p.damage, p.knockback, self);
+        Game.hit(p.owner, target, p.damage, p.knockback, self, { ranged: true, super: p.super });
         return false;
       }
       return p.left > 0 && p.x > -10 && p.x < WORLD.W + 10 && p.y < WORLD.FLOOR && p.y > -20;
@@ -181,7 +153,7 @@ var Game = window.Game || (window.Game = {});
   };
 
   A.draw = function (ctx) {
-    if (!background) background = buildBackground();
+    var S = Game.Specials;
     ctx.save();
     if (this.shake > 0) ctx.translate(Math.round((Math.random() - 0.5) * this.shake), Math.round((Math.random() - 0.5) * this.shake));
     if (this.zoom) {
@@ -191,12 +163,27 @@ var Game = window.Game || (window.Game = {});
       ctx.scale(z, z);
       ctx.translate(-this.zoom.x, -this.zoom.y);
     }
-    ctx.drawImage(background, 0, 0);
+    ctx.drawImage(Game.Stages.background(this.theme), 0, 0);
+    Game.Stages.fx(ctx, this.theme, this.fxT, "back");
     // The fighter who is knocked out is drawn first so the winner stands in front.
     var order = this.fighters.slice().sort(function (a, b) { return (a.hp > 0) - (b.hp > 0); });
-    order.forEach(function (f) { f.draw(ctx); });
+    order.forEach(function (f) { S.drawBehind(ctx, f); f.draw(ctx); S.drawFront(ctx, f); });
 
     this.projectiles.forEach(function (p) {
+      if (p.big) {
+        // EX and super shots: a big glowing ball in the fighter's colour.
+        ctx.fillStyle = "rgba(255,230,120,0.4)";
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 10 + Math.sin(p.x * 0.3) * 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(Math.round(p.x) - 2, Math.round(p.y) - 2, 4, 4);
+        return;
+      }
       if (p.orb) {
         ctx.fillStyle = "rgba(255,240,120,0.45)";
         ctx.beginPath();
@@ -220,6 +207,7 @@ var Game = window.Game || (window.Game = {});
       ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
     });
     ctx.globalAlpha = 1;
+    Game.Stages.fx(ctx, this.theme, this.fxT, "front");
 
     this.effects.forEach(function (e) {
       if (e.kind === "slash") {
@@ -254,6 +242,12 @@ var Game = window.Game || (window.Game = {});
     if (this.flash > 0) {
       ctx.fillStyle = "rgba(255,255,255," + Math.min(0.6, this.flash * 6) + ")";
       ctx.fillRect(0, 0, WORLD.W, WORLD.H);
+    }
+    if (this.superFreeze) S.drawSuperBanner(ctx, this.superFreeze);
+    if (this.comboShow && this.comboShow.n >= 2) {
+      var c = this.comboShow, cx = c.side === 0 ? 70 : WORLD.W - 70, pop = 1 + Math.max(0, c.t - 1.1) * 3;
+      Game.UI.text(ctx, c.n + " HITS", cx, 82, Math.round(20 * pop), c.n >= 5 ? "#ff8030" : "#ffd23f", "center");
+      Game.UI.text(ctx, c.n >= 8 ? "ULTRA!" : (c.n >= 5 ? "SUPER!" : "COMBO"), cx, 102, 10, "#fff", "center");
     }
     if (this.introT > 0) Game.UI.text(ctx, this.introT > 0.6 ? "READY?" : "FIGHT!", WORLD.W / 2, 120, 30, "#ffd23f", "center");
 

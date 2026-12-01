@@ -241,6 +241,26 @@ var Game = window.Game || (window.Game = {});
     }
   }
 
+  // ---- Special-move sounds (js/specials.js) ----
+
+  function fx(kind, n) {
+    if (kind === "super") {
+      tone(120, 0.9, { type: "sawtooth", to: 1200, vol: 0.18, vib: 20, vibRate: 25 });
+      noise(0.9, { from: 300, to: 6000, vol: 0.2, attack: 0.3 });
+      [0, 4, 7, 12].forEach(function (m, i) { tone(NOTE(72 + m), 0.15, { type: "square", vol: 0.12, delay: 0.5 + i * 0.08 }); });
+      crowd(0.6);
+    }
+    if (kind === "ex") { tone(900, 0.1, { type: "square", to: 1800, vol: 0.12 }); tone(1350, 0.15, { type: "sine", to: 2400, vol: 0.1, delay: 0.05 }); }
+    if (kind === "parry") { tone(1800, 0.3, { type: "square", vol: 0.15, vib: 40, vibRate: 60 }); tone(2700, 0.25, { type: "sine", vol: 0.15, delay: 0.02 }); }
+    if (kind === "throw") noise(0.25, { from: 300, to: 1500, vol: 0.3, q: 1 });
+    if (kind === "trip") tone(400, 0.2, { type: "square", to: 120, vol: 0.15 });
+    if (kind === "dizzy") for (var i = 0; i < 4; i++) tone(i % 2 ? 1500 : 1900, 0.08, { type: "sine", vol: 0.12, delay: i * 0.1 });
+    if (kind === "rage") { tone(70, 0.8, { type: "sawtooth", to: 50, vol: 0.25, vib: 40, vibRate: 20 }); noise(0.8, { from: 500, to: 200, vol: 0.2, attack: 0.1 }); }
+    if (kind === "combo") tone(NOTE(76 + Math.min(12, (n || 2) * 2)), 0.08, { type: "square", vol: 0.1 });
+    if (kind === "blip") tone(880, 0.05, { type: "square", vol: 0.1 });
+    if (kind === "coin") { tone(NOTE(83), 0.08, { type: "square", vol: 0.15 }); tone(NOTE(88), 0.3, { type: "square", vol: 0.15, delay: 0.08 }); }
+  }
+
   // ---- Public ----
 
   Game.Sound = {
@@ -279,6 +299,7 @@ var Game = window.Game || (window.Game = {});
       music.timer = setInterval(schedule, 40);
     },
     musicStop: function () { music.on = false; clearInterval(music.timer); },
-    musicFast: function (fast) { music.fast = fast; }
+    musicFast: function (fast) { music.fast = fast; },
+    fx: fx
   };
 })();

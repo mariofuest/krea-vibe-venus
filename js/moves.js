@@ -13,11 +13,17 @@ var Game = window.Game || (window.Game = {});
     return Math.abs(a.y - b.y) < Math.max(a.h, b.h) * 0.6;
   }
 
-  // Deals damage with shield, defense and knockback applied. Returns the damage done.
-  Game.hit = function (attacker, target, damage, knockback, arena) {
+  // Deals damage with blocking, parrying, shield, rage, defense and knockback applied. Returns the damage done.
+  // opts (optional): unblockable (throws), ranged (projectiles), super (super moves).
+  Game.hit = function (attacker, target, damage, knockback, arena, opts) {
+    opts = opts || {};
     if (target.hp <= 0) return 0;
-    var dir = target.x >= attacker.x ? 1 : -1, blocked = target.shieldT > 0;
+    var S = Game.Specials, guard = opts.unblockable ? null : S.guard(target);
+    if (guard === "parry" && !opts.super) { S.parry(target, attacker, arena, opts.ranged); return 0; }
+    var dir = target.x >= attacker.x ? 1 : -1, blocked = target.shieldT > 0 || !!guard;
+    if (attacker.rageT > 0) damage *= 1.3;
     if (target.shieldT > 0) { damage *= 0.2; knockback *= 0.3; }
+    else if (guard) { damage *= opts.super ? 0.5 : 0.25; knockback *= 0.4; }
     damage *= 1 - target.spec.stats.defense * 0.05;
     damage = Math.max(1, Math.round(damage));
     target.hp = Math.max(0, target.hp - damage);
@@ -26,7 +32,7 @@ var Game = window.Game || (window.Game = {});
     if (knockback > 0) target.vy = Math.min(target.vy, -knockback * 25);
     Game.Sound.impact(attacker, target, damage, blocked);
     target.flashT = 0.12;
-    target.squashT = 0.2;
+    if (!blocked) { target.squashT = 0.2; target.action = target.action && target.action.move.ex ? target.action : null; } // a clean hit interrupts (EX moves power through)
     arena.shake = Math.min(10, arena.shake + 1 + damage / 5);
     arena.hitstop = Math.max(arena.hitstop, 0.04 + damage / 300);
     arena.burst(target.x - dir * target.w * 0.3, target.y - target.h * 0.55, attacker.mainColor, 6 + Math.round(damage / 2));
@@ -34,7 +40,8 @@ var Game = window.Game || (window.Game = {});
       arena.flash = 0.08;
       arena.zoom = { t: 0.3, x: target.x, y: target.y - target.h / 2 };
     }
-    arena.popup("-" + damage, target.x, target.y - target.h - 6, target.shieldT > 0 ? "#8cf" : "#ff5050");
+    arena.popup("-" + damage, target.x, target.y - target.h - 6, blocked ? "#8cf" : "#ff5050");
+    S.afterHit(attacker, target, damage, blocked, arena, opts);
     return damage;
   };
 
@@ -58,7 +65,7 @@ var Game = window.Game || (window.Game = {});
         var flight = Math.max(0.15, Math.abs(e.x - from.x) / 240);
         arena.projectiles.push({
           owner: f, x: from.x, y: from.y, vx: f.dir * 240, vy: Math.max(-200, Math.min(200, (e.y - e.h / 2 - from.y) / flight)),
-          left: m.range + 40, damage: m.damage, knockback: m.knockback, color: f.mainColor, orb: f.strikeStyle === "cast"
+          left: m.range + 40, damage: m.damage, knockback: m.knockback, color: f.mainColor, orb: f.strikeStyle === "cast", big: !!m.ex
         });
         arena.effects.push({ kind: "muzzle", x: from.x, y: from.y, dir: f.dir, t: 0.08 });
       }
@@ -109,7 +116,19 @@ var Game = window.Game || (window.Game = {});
       // Called by the fighter when it lands after a slam.
       land: function (f, e, arena, m) {
         arena.ring(f, m.range);
-        arena.shake = Math.min(8, arena.shake + 3);
+        arena.shake = Math.min(m.quake ? 14 : 8, arena.shake + (m.quake ? 12 : 3));
+        if (m.quake) {
+          // Super quake: a wide shockwave and flying rocks; hits anyone low enough.
+          arena.flash = 0.12;
+          arena.ring(f, m.range * 0.5);
+          arena.dust(f.x, f.w * 3);
+          for (var i = 0; i < 14; i++) arena.burst(f.x + (i - 7) * 26, Game.WORLD.FLOOR - 4, "#8a7050", 1);
+          if (gap(f, e) <= m.range && (e.onGround || e.y > Game.WORLD.FLOOR - 90)) {
+            Game.hit(f, e, m.damage, m.knockback, arena, { super: true });
+            e.stunT = Math.max(e.stunT, 0.5);
+          }
+          return;
+        }
         if (gap(f, e) <= m.range && e.onGround) Game.hit(f, e, m.damage, m.knockback, arena);
       }
     }

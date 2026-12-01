@@ -45,7 +45,7 @@ STYLES = ["slash", "overhead", "thrust", "shoot", "punch", "kick", "spin", "head
 
 SCHEMA = {
     "type": "object", "additionalProperties": False,
-    "required": ["what", "name", "taunt", "bodyType", "size", "personality", "canFly", "ranged", "stats", "moves", "sound", "parts"],
+    "required": ["what", "name", "taunt", "bodyType", "size", "personality", "canFly", "ranged", "stats", "moves", "super", "sound", "parts"],
     "properties": {
         "what": {"type": "string"},
         "name": {"type": "string"},
@@ -73,6 +73,11 @@ SCHEMA = {
                     "cooldown": {"type": "number"}, "knockback": {"type": "number"},
                 },
             },
+        },
+        "super": {
+            "type": "object", "additionalProperties": False,
+            "required": ["name", "kind"],
+            "properties": {"name": {"type": "string"}, "kind": {"type": "string", "enum": ["rush", "barrage", "quake"]}},
         },
         "sound": {
             "type": "object", "additionalProperties": False,
@@ -122,6 +127,7 @@ Also return:
 - canFly: true only if it looks like it can fly (wings, jet engine, propeller, a ghost, a fairy...). Draw wings as the "wings" part (bipeds and quadrupeds) or use the flyer body type.
 - ranged: true only if it visibly has a ranged weapon or power (gun, bow, blaster, cannon, magic wand or staff, fire breath...). A sword, club, fists, claws or a trunk are NOT ranged.
 - moves: 2-3 signature moves that fit it. Only give a projectile move if ranged is true. type: melee (close hit), projectile (shoots), dash (charge), shield (block), area (blast around it), heal, slam (jump and crash down). style is the animation: slash, overhead, thrust (swords/spears), shoot (guns), punch, kick, spin, headbutt, stomp, whip (trunk/tentacle/appendage), bite, tailwhip, cast (magic), wingbeat, bodyslam; pick ones its body can do. damage 1-40, range in pixels 10-250 (an arm ~25, a sword ~40, a gun ~200), cooldown 0.3-6 seconds, knockback 0-10.
+- super: its spectacular arcade super move (used when the super meter is full). name: a short, shouty, fun name (max 24 characters). kind: rush (charges in with a flurry of hits), barrage (a shower of shots; only if ranged is true) or quake (leaps up and crashes down with a huge shockwave; good for big or heavy characters).
 - personality: aggressive, defensive, tricky or chaotic.
 - sound: its retro sound personality. voice: deep, normal, high, robot, growl or squeak; pitch 0.5-2 (1 = normal); weapon: the sound its attacks make (sword, blunt, gun, laser, magic, fist, trunk, bite, boing, wings, claws); footstep: heavy, normal, light or none (flying/floating); signature: a sound for its strongest move (charge, roar, trumpet, zap, horn or none).""".replace("{skeleton}", skeleton_text())
 
@@ -184,6 +190,12 @@ def log(job_id, msg):
 class Handler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=ROOT, **kw)
+
+    def end_headers(self):
+        # Never let the browser keep old copies of the game files (changes show up on a plain reload).
+        if "Cache-Control" not in "".join(h.decode("latin-1") for h in getattr(self, "_headers_buffer", [])):
+            self.send_header("Cache-Control", "no-store")
+        super().end_headers()
 
     def send_json(self, obj, code=200):
         body = json.dumps(obj).encode()

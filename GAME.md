@@ -52,11 +52,21 @@ Single player: you draw a fighter, Claude forges it into an animated arcade pupp
 - `?demo`: two random roster fighters fight each other.
 - (The earlier two-player design notes above are partly outdated: there is now one human player.)
 
+## Arcade extras (`js/specials.js`, `js/score.js`, `js/stages.js`)
+- Super meter fills from dealing and taking hits; F fires the fighter's super (rush = flurry of hits, barrage = shower of shots, quake = leap + shockwave) with a freeze-frame banner. Claude names the super in the forge (`super` in server.py); roster supers are in `ROSTER_SUPERS` in specials.js.
+- Forward+attack = lunge, Down+attack = sweep (trips), Down then Forward+attack = EX version (stronger, costs 1/4 meter), A+S up close = throw.
+- Hold back = block (1/4 damage); pressing back just before a hit (0.15 s) = parry (no damage, attacker stunned).
+- Combo counter (hits within 1.1 s), dizzy (too much damage too fast), rage (below 25% health: +30% damage for 7 s, once per round). A clean hit interrupts the target's wind-up.
+- The AI opponents use all of this too, more often higher up the ladder.
+- Score: hits, combos, parries, supers, round bonuses (time, health, PERFECT), stage clear. High scores (top 8, 3 initials) are kept in the browser; the title screen alternates controls and the high score list.
+- Each opponent has its own stage (swamp, meadow, pine forest, castle, greenwood, pirate deck, rooftops, wizard tower, factory, snowy peaks, savanna, volcano) with moving details.
+
 ## Controls
 - Mouse: draw (colours, 2 brush sizes, eraser, clear, "Done!")
 - Arrows: move; Space (or ↑) jump (flyers: Space/↑ fly up, ↓ fly down)
-- A / S / D: the fighter's moves 1-3
-- After a defeat: Space = retry, N = draw a new fighter
+- A / S / D: the fighter's moves 1-3; F: super (when the meter flashes)
+- Forward+attack: lunge; Down+attack: sweep; Down, Forward+attack: EX move; A+S close: throw; hold Back: block / parry
+- After a defeat: Space = retry (score kept), N = draw a new fighter (ends the run, high score entry)
 - M: sound on/off
 - Space / Enter / click: continue between screens
 - `index.html?demo`: two built-in doodles fight on their own (for testing)
@@ -70,7 +80,10 @@ Single player: you draw a fighter, Claude forges it into an animated arcade pupp
 - `js/forge.js`: drawing -> fighter description; `Game.cleanSpec` clamps any source (test mode now, Claude later)
 - `js/moves.js`: move types (melee, projectile, dash, shield, area, heal, slam) and `Game.hit`
 - `js/fighter.js`: one fighter: brain, physics, drawing
-- `js/arena.js`: stage, projectiles, effects, round clock, background
+- `js/arena.js`: projectiles, effects, round clock, super freeze, combo display
+- `js/specials.js`: super, EX, lunge, sweep, throw, block/parry, combo, dizzy, rage
+- `js/score.js`: score and high score list
+- `js/stages.js`: the 13 stage backgrounds and their animations
 - `js/ui.js`: text, health bars, fighter cards
 - `js/demo.js`: built-in doodles for demo mode (`?demo=doodles`)
 - `js/demo_fighters.js`: two Claude-forged fighters with poses (`?demo`)

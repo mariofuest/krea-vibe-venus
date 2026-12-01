@@ -268,7 +268,7 @@ var Game = window.Game || (window.Game = {});
         nearUpperArm: -0.55 + 0.35 * s, farUpperArm: -0.35 - 0.35 * s, tail: 0.3 * s });
       if (!f.onGround && f.flies) P = over(P, { torso: -0.22, nearThigh: 0.35 + 0.1 * Math.sin(t * 3), nearShin: 0.5, farThigh: 0.5, farShin: 0.6, tail: 0.4 });
       else if (!f.onGround) P = over(P, { nearThigh: -0.9, nearShin: 1.2, farThigh: -0.3, farShin: 0.9, nearUpperArm: -1.2, farUpperArm: -1.0, W: -0.6 });
-      if (f.shieldT > 0) P = over(P, { torso: 0.05, farUpperArm: -1.3, farForearm: -0.3, nearUpperArm: -0.9, nearForearm: -1.1, W: -1.2,
+      if (f.shieldT > 0 || f.blocking) P = over(P, { torso: 0.05, farUpperArm: -1.3, farForearm: -0.3, nearUpperArm: -0.9, nearForearm: -1.1, W: -1.2,
         nearThigh: -0.6, nearShin: 1.0, farThigh: -0.1, farShin: 0.8 });
       if (f.tauntT > 0) P = over(P, { torso: 0.18, head: 0.25 + 0.1 * Math.sin(t * 14), farUpperArm: -2.4 + 0.4 * Math.sin(t * 12), farForearm: -0.6 });
       if (f.won) P = over(P, { torso: 0.1, head: 0.2, nearUpperArm: -2.9, nearForearm: -0.3, W: -1.6, farUpperArm: -2.2 + 0.3 * Math.sin(t * 10), dy: -5 * Math.abs(Math.sin(t * 6)) });
@@ -278,7 +278,7 @@ var Game = window.Game || (window.Game = {});
       if (moving) P = over(P, { nearFrontLeg: 0.45 * s, farBackLeg: 0.45 * s, farFrontLeg: -0.45 * s, nearBackLeg: -0.45 * s,
         head: 0.06 * s, appendage: 0.25 * s, tail: 0.4 * s });
       if (!f.onGround) P = over(P, { nearFrontLeg: -0.6, farFrontLeg: -0.5, nearBackLeg: 0.6, farBackLeg: 0.5, body: -0.1 });
-      if (f.shieldT > 0) P = over(P, { body: 0.1, head: 0.35, appendage: -0.5 });
+      if (f.shieldT > 0 || f.blocking) P = over(P, { body: 0.1, head: 0.35, appendage: -0.5 });
       if (f.tauntT > 0) P = over(P, { head: -0.2 + 0.2 * Math.sin(t * 12), appendage: -1.8 + 0.3 * Math.sin(t * 8), tail: 0.6 * Math.sin(t * 15) });
       if (f.won) P = over(P, { body: -0.45, nearFrontLeg: -0.8 + 0.2 * Math.sin(t * 8), farFrontLeg: -0.6, head: -0.3, appendage: -2.5 });
       if (hurt > 0) P = lerp(P, over(P, { body: -0.15, head: -0.4, appendage: 0.4, dx: -3 }), hurt);
@@ -286,7 +286,7 @@ var Game = window.Game || (window.Game = {});
       P = over(P, { sx: 1 + 0.04 * Math.sin(t * 4), sy: 1 - 0.04 * Math.sin(t * 4), nearArm: 0.2 * Math.sin(t * 3), farArm: -0.2 * Math.sin(t * 3), face: 0.03 * b });
       if (moving) { var hop = Math.abs(Math.sin(ph)); P = over(P, { dy: -6 * hop, sy: 1 + 0.1 * hop, sx: 1 - 0.07 * hop, root: -0.08 }); }
       if (!f.onGround) P = over(P, { sy: 1.12, sx: 0.9 });
-      if (f.shieldT > 0) P = over(P, { sy: 0.8, sx: 1.15, nearArm: -2.0, farArm: 2.0 });
+      if (f.shieldT > 0 || f.blocking) P = over(P, { sy: 0.8, sx: 1.15, nearArm: -2.0, farArm: 2.0 });
       if (f.tauntT > 0) P = over(P, { root: 0.15 * Math.sin(t * 14), nearArm: -2.4 + 0.5 * Math.sin(t * 12) });
       if (f.won) P = over(P, { dy: -10 * Math.abs(Math.sin(t * 6)), sy: 1.1, sx: 0.92, nearArm: -2.6, farArm: 2.6 });
       if (hurt > 0) P = lerp(P, over(P, { sx: 0.85, sy: 1.1, root: 0.2, dx: -3 }), hurt);
@@ -296,7 +296,7 @@ var Game = window.Game || (window.Game = {});
       P = over(P, { nearWing: -0.3 + 0.7 * flap, farWing: -0.2 + 0.6 * Math.sin(t * 10 + 0.4), dy: -2 * Math.sin(t * 3),
         body: 0.05 * Math.sin(t * 3), legs: 0.2, tail: 0.3 * Math.sin(t * 4), head: 0.05 * b });
       if (moving) P = over(P, { body: 0.18, nearWing: -0.4 + 0.9 * Math.sin(t * 16), farWing: -0.3 + 0.8 * Math.sin(t * 16 + 0.4), legs: 0.5 });
-      if (f.shieldT > 0) P = over(P, { nearWing: 1.2, farWing: 1.0, body: 0.1, head: 0.3 });
+      if (f.shieldT > 0 || f.blocking) P = over(P, { nearWing: 1.2, farWing: 1.0, body: 0.1, head: 0.3 });
       if (f.tauntT > 0) P = over(P, { head: -0.3 + 0.2 * Math.sin(t * 12), appendage: 0.4 * Math.abs(Math.sin(t * 12)) });
       if (f.won) P = over(P, { nearWing: -1.4 + 1.2 * Math.sin(t * 20), farWing: -1.3 + 1.1 * Math.sin(t * 20 + 0.4), dy: -8 * Math.abs(Math.sin(t * 4)) });
       if (hurt > 0) P = lerp(P, over(P, { body: -0.3, head: -0.3, nearWing: 0.8, dx: -3 }), hurt);

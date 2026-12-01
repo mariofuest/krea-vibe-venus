@@ -74,11 +74,14 @@ Game.WORLD = { W: 400, H: 300, FLOOR: 268, GRAVITY: 1000, SCALE: 2 };
     this.desired = primaryRange(spec) * (spec.personality === "aggressive" ? 0.6 : 1);
     var share = pix.colorShare;
     this.mainColor = Object.keys(share).sort(function (a, b) { return share[b] - share[a]; })[0] || "#fff";
+    Game.Specials.init(this); // super meter, blocking, dizzy, rage... (js/specials.js)
   };
 
   var P = Game.Fighter.prototype;
 
   P.think = function (enemy, arena) {
+    if (this.blockT > 0) return;
+    if (Game.Specials.aiThink(this, enemy, arena)) return;
     var best = -1, bestScore = -1, self = this;
     this.spec.moves.forEach(function (m, i) {
       if (self.cool[i] > 0) return;
@@ -89,26 +92,46 @@ Game.WORLD = { W: 400, H: 300, FLOOR: 268, GRAVITY: 1000, SCALE: 2 };
       if (m.type === "heal" || m.type === "shield") score += 20;
       if (score > bestScore) { bestScore = score; best = i; }
     });
-    if (best >= 0) this.startAction(best);
+    if (best >= 0) this.startAction(best, Game.Specials.aiVariant(this));
   };
 
-  P.startAction = function (index) {
-    var move = this.spec.moves[index], windup = Game.Moves[move.type].windup, style = null;
+  // variant (optional): "lunge", "ex" or "sweep" (index -1), see js/specials.js.
+  P.startAction = function (index, variant) {
+    var S = Game.Specials, base = index >= 0 ? this.spec.moves[index] : null;
+    var move = variant ? S.variantMove(this, base, variant) : null;
+    if (!move) { move = base; variant = null; }
+    if (variant === "ex") { this.meter -= S.EX_COST; Game.Sound.fx("ex"); }
+    var windup = Game.Moves[move.type].windup, style = null;
     if (this.pix.rigged) {
-      style = Game.rigStyle(this.pix.rig.bodyType, move);
+      style = Game.rigStyle(this.pix.rig.bodyType, move.sweep ? { type: "melee", style: S.sweepStyle(this) } : move);
       windup = Math.max(windup, this.human ? 0.2 : 0.3); // puppets get a readable wind-up (snappier for the player)
     }
-    this.action = { move: move, index: index, t: windup, total: windup, style: style };
-    if (index === this.signatureMove) Game.Sound.signature(this);
+    if (move.lunge) this.vx = this.dir * 220;
+    this.action = { move: move, index: index, t: windup, total: windup, style: style, variant: variant, startedAt: Game.now(), key: null };
+    if (index >= 0 && index === this.signatureMove) Game.Sound.signature(this);
   };
 
   // The player's fighter: arrows move, Space (or up) jumps; flyers fly up with Space/up and down with down. A / S / D use moves 1-3.
-  P.humanControl = function (dt) {
-    var In = Game.Input, free = !this.action && !this.dash && !this.slam && this.squashT <= 0;
+  // Extras (js/specials.js): F super, forward + key lunge, down + key sweep, down, forward + key EX, A+S throw, hold back to block.
+  P.humanControl = function (dt, enemy, arena) {
+    var In = Game.Input, S = Game.Specials, free = !this.action && !this.dash && !this.slam && this.squashT <= 0;
     ["a", "s", "d"].forEach(function (key, i) {
-      if (In.take(key) && free && this.spec.moves[i] && this.cool[i] <= 0) { this.startAction(i); free = false; }
+      if (!In.take(key)) return;
+      // A and S together throw, also when the second key comes a moment after the first one started a move.
+      var early = this.action && (this.action.key === "a" || this.action.key === "s") && this.action.key !== key && Game.now() - this.action.startedAt < 0.12;
+      if (key !== "d" && (free || early) && S.humanThrow(this, enemy, arena, key)) { free = false; return; }
+      if (!free || !this.spec.moves[i]) return;
+      var variant = S.humanVariant(this);
+      if (variant === "sweep") { this.startAction(-1, "sweep"); }
+      else if (this.cool[i] <= 0) { this.startAction(i, variant); }
+      else return;
+      this.action.key = key;
+      free = false;
     }, this);
+    if (In.take("f") && free && this.meter >= S.METER_MAX && !this.superOn) { S.startSuper(this, enemy, arena); free = false; }
+    S.humanBlock(this, free);
     var tx = (In.down.ArrowRight ? 1 : 0) - (In.down.ArrowLeft ? 1 : 0);
+    if (this.blocking) tx *= 0.5; // backing off while blocking is slower
     if (this.flies) {
       this.alt = Math.max(0, Math.min(WORLD.FLOOR - this.h - 40, (this.alt === undefined ? this.hover : this.alt) +
         ((In.down.ArrowUp || In.down[" "] ? 1 : 0) - (In.down.ArrowDown ? 1 : 0)) * 140 * dt));
@@ -136,6 +159,10 @@ Game.WORLD = { W: 400, H: 300, FLOOR: 268, GRAVITY: 1000, SCALE: 2 };
     this.landT -= dt;
     this.tauntT -= dt;
     this.climbT -= dt;
+    Game.Specials.tick(this, dt);
+    var stunned = Game.Specials.stunned(this);
+    if (stunned) { this.action = null; this.blocking = false; this.squashT = Math.max(this.squashT, 0.05); }
+    if (!this.human) this.blocking = this.blockT > 0 && !stunned && this.hp > 0;
     if (this.hp <= 0) this.koT += dt;
     this.walkPhase += Math.abs(this.vx) * dt * 0.12;
     var stepNow = Math.floor(this.walkPhase / Math.PI);
@@ -153,33 +180,36 @@ Game.WORLD = { W: 400, H: 300, FLOOR: 268, GRAVITY: 1000, SCALE: 2 };
       if (this.action.t <= 0) {
         var a = this.action;
         this.action = null;
-        this.cool[a.index] = a.move.cooldown;
+        if (a.index >= 0) this.cool[a.index] = a.move.cooldown;
+        else this.sweepCool = a.move.cooldown;
         this.strikeTotal = this.strikeT = this.pix.rigged ? 0.45 : 0.3;
         this.strikePose = a.move.pose || "strike";
         this.strikeStyle = a.style;
         if (this.flies) this.climbT = 0.6 + a.move.cooldown * 0.3;
         Game.Sound.attack(this, a.style || a.move.style || (a.move.type === "projectile" ? "shoot" : a.move.type));
-        Game.Moves[a.move.type].fire(this, enemy, arena, a.move);
+        if (a.move.sweep) Game.Specials.sweepFire(this, enemy, arena, a.move);
+        else Game.Moves[a.move.type].fire(this, enemy, arena, a.move);
         if (this.spec.personality === "defensive" && a.move.type !== "dash") this.retreatT = 0.5;
       }
-    } else if (alive && !this.dash && !this.slam && !this.human) {
+    } else if (alive && !stunned && !this.dash && !this.slam && !this.human) {
       this.thinkT -= dt;
       if (this.thinkT <= 0) {
         this.thinkT = this.thinkEvery;
         this.think(enemy, arena);
       }
     }
-    if (alive && this.human) controlled = this.humanControl(dt);
+    if (alive && this.human && !stunned) controlled = this.humanControl(dt, enemy, arena);
+    else if (this.human) this.blocking = false;
 
     // Flying: steer toward the preferred distance at hover height; dive to the enemy's level to attack.
     var flying = this.flies && this.hp > 0;
-    if (flying && !this.dash && !this.slam && !this.human) {
+    if (flying && !this.dash && !this.slam && (!this.human || stunned)) {
       var swoop = this.action && this.action.move.type !== "projectile" && this.action.move.type !== "shield" && this.action.move.type !== "heal";
       var targetY = swoop ? enemy.y - (enemy.flies ? 0 : 4) : WORLD.FLOOR - this.hover + Math.sin(this.t * 2) * 6;
       if (this.climbT > 0) targetY = WORLD.FLOOR - this.hover * 1.3;
       targetY = Math.min(WORLD.FLOOR, Math.max(this.h + 40, targetY));
       this.vy += ((targetY - this.y) * 30 - this.vy * 7) * dt;
-      if (alive && !this.action && this.squashT <= 0) {
+      if (alive && !this.human && !this.action && this.squashT <= 0 && this.blockT <= 0) {
         var gf = Game.gap(this, enemy), tx = 0;
         if (this.retreatT > 0) tx = -this.dir * this.walk;
         else if (gf > this.desired + 8) tx = this.dir * this.walk;
@@ -190,7 +220,7 @@ Game.WORLD = { W: 400, H: 300, FLOOR: 268, GRAVITY: 1000, SCALE: 2 };
     }
 
     // Walking toward the preferred distance (only when not stunned, attacking or in the air).
-    if (!this.flies && !this.human && alive && !this.action && !this.dash && !this.slam && this.squashT <= 0 && this.onGround) {
+    if (!this.flies && !this.human && alive && !this.action && !this.dash && !this.slam && this.squashT <= 0 && this.blockT <= 0 && this.onGround) {
       var g = Game.gap(this, enemy), target = 0;
       if (this.pix.rigged && this.tauntT <= 0 && g > 110 && Math.random() < dt * 0.12) this.tauntT = 0.9;
       if (this.tauntT > 0) target = 0;
@@ -206,13 +236,14 @@ Game.WORLD = { W: 400, H: 300, FLOOR: 268, GRAVITY: 1000, SCALE: 2 };
 
     // Dash: hits once on contact.
     if (this.dash) {
+      if (this.dash.special) Game.Specials.updateSuper(this, enemy, arena, dt);
       this.dash.t -= dt;
       if (!this.dash.hit && Game.gap(this, enemy) <= 2 && Math.abs(this.y - enemy.y) < Math.max(this.h, enemy.h) * 0.7) {
         this.dash.hit = true;
         Game.hit(this, enemy, this.dash.move.damage, this.dash.move.knockback, arena);
         this.vx *= -0.3;
       }
-      if (this.dash.t <= 0) this.dash = null;
+      if (this.dash && this.dash.t <= 0) this.dash = null; // (a parry can already have stopped the charge)
     }
 
     // Physics (flyers ignore gravity unless knocked out or diving in a slam).
@@ -225,6 +256,7 @@ Game.WORLD = { W: 400, H: 300, FLOOR: 268, GRAVITY: 1000, SCALE: 2 };
       if (!this.onGround && this.vy > 150) { this.landT = 0.12; Game.Sound.land(this); }
       this.y = WORLD.FLOOR;
       this.vy = 0;
+      if (!this.onGround) Game.Specials.landed(this, arena);
       if (!this.onGround && this.slam) {
         var m = this.slam;
         this.slam = null;
@@ -233,6 +265,7 @@ Game.WORLD = { W: 400, H: 300, FLOOR: 268, GRAVITY: 1000, SCALE: 2 };
       this.onGround = true;
     }
     if ((this.onGround || flying) && !controlled && !this.dash) this.vx *= Math.max(0, 1 - dt * 8);
+    if (this.y < this.h + 10) { this.y = this.h + 10; if (this.vy < 0) this.vy = 0; } // ceiling
     var half = this.w / 2 + 4;
     if (this.x < half) { this.x = half; this.vx = Math.abs(this.vx) * 0.3; }
     if (this.x > WORLD.W - half) { this.x = WORLD.W - half; this.vx = -Math.abs(this.vx) * 0.3; }

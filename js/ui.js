@@ -47,13 +47,25 @@ var Game = window.Game || (window.Game = {});
       ctx.fillRect(i === 0 ? x : x + w - chip, y, chip, 8);
       ctx.fillStyle = f.hp / f.maxHp > 0.3 ? "#5f5" : "#f55";
       ctx.fillRect(i === 0 ? x : x + w - fill, y, fill, 8);
-      text(ctx, f.spec.name, i === 0 ? x : x + w, y + 20, 11, PLAYER_COLORS[i], i === 0 ? "left" : "right");
+      // Super meter: fills from hits; flashes when the super is ready.
+      var mw = 100, mx = i === 0 ? x : x + w - mw, full = f.meter >= Game.Specials.METER_MAX;
+      ctx.fillStyle = "#000";
+      ctx.fillRect(mx - 1, y + 10, mw + 2, 6);
+      var mf = Math.round(mw * Math.min(1, f.meter / Game.Specials.METER_MAX));
+      ctx.fillStyle = full ? (Math.floor(performance.now() / 120) % 2 ? "#fff" : "#ffd23f") : "#3a8cff";
+      ctx.fillRect(i === 0 ? mx : mx + mw - mf, y + 11, mf, 4);
+      ctx.fillStyle = "rgba(255,255,255,0.35)";
+      for (var q = 1; q < 4; q++) ctx.fillRect(mx + q * mw / 4, y + 11, 1, 4);
+      if (full) text(ctx, "SUPER!", i === 0 ? mx + mw + 4 : mx - 4, y + 13, 8, "#ffd23f", i === 0 ? "left" : "right");
+      text(ctx, f.spec.name, i === 0 ? x : x + w, y + 26, 11, PLAYER_COLORS[i], i === 0 ? "left" : "right");
+      if (f.rageT > 0 && Math.floor(performance.now() / 200) % 2) text(ctx, "RAGE!", i === 0 ? x + 40 : x + w - 40, y + 39, 9, "#ff4040", "center");
       for (var r = 0; r < players[i].wins; r++) {
         ctx.fillStyle = "#ffd23f";
-        ctx.fillRect(i === 0 ? x + r * 10 : x + w - 8 - r * 10, y + 30, 7, 7);
+        ctx.fillRect(i === 0 ? x + r * 10 : x + w - 8 - r * 10, y + 36, 7, 7);
       }
     });
     text(ctx, String(Math.ceil(arena.time)), WORLD.W / 2, 16, 18, arena.time <= 5 ? "#f55" : "#fff", "center");
+    if (players[0] && players[0].label === "YOU") text(ctx, ("000000" + Game.Score.run).slice(-7), WORLD.W / 2, 34, 9, "#fff", "center");
   }
 
   // Big sprite + name + stats + moves for one player, used on the intro screen.
@@ -81,7 +93,8 @@ var Game = window.Game || (window.Game = {});
       spec.personality.toUpperCase()
     ];
     spec.moves.forEach(function (m) { lines.push("> " + m.name + " (" + m.type + ")"); });
-    lines.forEach(function (l, k) { text(ctx, l, x + 10, 184 + k * 13, 9, k < 3 ? "#ffd23f" : "#fff"); });
+    lines.push("* SUPER: " + Game.Specials.superFor(spec).name);
+    lines.forEach(function (l, k) { text(ctx, l, x + 10, 184 + k * 12, 9, k < 3 || k === lines.length - 1 ? "#ffd23f" : "#fff"); });
   }
 
   // The forge screen: both players' drawings, what Claude made of them, and poses popping in one by one.
@@ -185,9 +198,17 @@ var Game = window.Game || (window.Game = {});
 
   // During a fight: the player's moves with their keys and a cooldown bar.
   function moveKeys(ctx, f) {
-    var keys = ["A", "S", "D"], w = 120, y = WORLD.H - 22;
+    var keys = ["A", "S", "D"], w = 96, y = WORLD.H - 22;
+    // The super: F, lights up when the meter is full.
+    var sx = 8 + 3 * (w + 4), sw = WORLD.W - 8 - sx, sready = f.meter >= Game.Specials.METER_MAX;
+    ctx.fillStyle = sready ? (Math.floor(performance.now() / 150) % 2 ? "rgba(255,210,63,0.5)" : "rgba(255,120,40,0.5)") : "rgba(0,0,0,0.6)";
+    ctx.fillRect(sx, y, sw, 16);
+    ctx.fillStyle = sready ? "#ffd23f" : "#666";
+    ctx.fillRect(sx + 2, y + 2, 12, 12);
+    text(ctx, "F", sx + 8, y + 8, 9, "#000", "center");
+    text(ctx, "SUPER", sx + 18, y + 8, 8, sready ? "#fff" : "#888");
     f.spec.moves.forEach(function (m, i) {
-      var x = 8 + i * (w + 6), ready = f.cool[i] <= 0;
+      var x = 8 + i * (w + 4), ready = f.cool[i] <= 0;
       ctx.fillStyle = "rgba(0,0,0,0.6)";
       ctx.fillRect(x, y, w, 16);
       if (!ready) {
@@ -197,7 +218,7 @@ var Game = window.Game || (window.Game = {});
       ctx.fillStyle = ready ? "#ffd23f" : "#666";
       ctx.fillRect(x + 2, y + 2, 12, 12);
       text(ctx, keys[i], x + 8, y + 8, 9, "#000", "center");
-      text(ctx, m.name.slice(0, 16), x + 18, y + 8, 8, ready ? "#fff" : "#888");
+      text(ctx, m.name.slice(0, 13), x + 18, y + 8, 8, ready ? "#fff" : "#888");
     });
   }
 

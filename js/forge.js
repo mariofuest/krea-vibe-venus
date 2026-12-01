@@ -58,7 +58,12 @@ var Game = window.Game || (window.Game = {});
       };
     });
     if (!moves.length) moves.push({ name: "Bonk", type: "melee", damage: 8, range: 24, cooldown: 1.2, knockback: 3 });
+    var sup = s.super && typeof s.super === "object" && ["rush", "barrage", "quake"].indexOf(s.super.kind) >= 0 ?
+      { name: text(s.super.name, "Super Move", 24), kind: s.super.kind } : null;
+    if (sup && sup.kind === "barrage" && !ranged) sup.kind = "rush"; // no ranged weapon, no shower of shots
     return {
+      id: typeof s.id === "string" ? s.id : null,
+      super: sup,
       name: text(s.name, "Nameless", 24),
       what: text(s.what, "", 80),
       bodyType: typeof s.bodyType === "string" ? s.bodyType : "biped",
