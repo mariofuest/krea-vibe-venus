@@ -1,5 +1,6 @@
 {
   "title": "Doodle Brawl",
   "team": "Team Venus",
-  "description": "Draw your own fighter and battle your way up a ladder of 12 arcade opponents, from a slime to a dragon. Block, parry, combo and unleash your super."
+  "description": "Draw your own fighter and battle your way up a ladder of 12 arcade opponents, from a slime to a dragon. Block, parry, combo and unleash your super.",
+  "poster": "assets/poster.png"
 }
