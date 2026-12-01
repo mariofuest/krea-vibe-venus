@@ -102,7 +102,7 @@ Game.WORLD = { W: 400, H: 300, FLOOR: 268, GRAVITY: 1000, SCALE: 2 };
     if (index === this.signatureMove) Game.Sound.signature(this);
   };
 
-  // The player's fighter: arrows move (and jump, or fly up/down for flyers), A / S / D use moves 1-3.
+  // The player's fighter: arrows move, Space (or up) jumps; flyers fly up with Space/up and down with down. A / S / D use moves 1-3.
   P.humanControl = function (dt) {
     var In = Game.Input, free = !this.action && !this.dash && !this.slam && this.squashT <= 0;
     ["a", "s", "d"].forEach(function (key, i) {
@@ -111,16 +111,18 @@ Game.WORLD = { W: 400, H: 300, FLOOR: 268, GRAVITY: 1000, SCALE: 2 };
     var tx = (In.down.ArrowRight ? 1 : 0) - (In.down.ArrowLeft ? 1 : 0);
     if (this.flies) {
       this.alt = Math.max(0, Math.min(WORLD.FLOOR - this.h - 40, (this.alt === undefined ? this.hover : this.alt) +
-        ((In.down.ArrowUp ? 1 : 0) - (In.down.ArrowDown ? 1 : 0)) * 140 * dt));
+        ((In.down.ArrowUp || In.down[" "] ? 1 : 0) - (In.down.ArrowDown ? 1 : 0)) * 140 * dt));
       this.vy += ((WORLD.FLOOR - this.alt - this.y) * 30 - this.vy * 7) * dt;
       if (free) this.vx += (tx * this.walk * 1.2 - this.vx) * Math.min(1, dt * 8);
     } else if (free && this.onGround) {
       this.vx += (tx * this.walk * 1.2 - this.vx) * Math.min(1, dt * 12);
-      if (In.take("ArrowUp")) { this.vy = -380; this.onGround = false; }
+      var jump = In.take(" "), up = In.take("ArrowUp");
+      if (jump || up) { this.vy = -380; this.onGround = false; }
     } else if (free) {
       this.vx += (tx * this.walk - this.vx) * Math.min(1, dt * 3); // a little air steering
     }
     In.take("ArrowUp");
+    In.take(" ");
     return free;
   };
 

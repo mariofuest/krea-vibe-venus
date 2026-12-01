@@ -186,7 +186,7 @@ var Game = window.Game || (window.Game = {});
       T(ctx, "DRAW  FORGE  FIGHT", cx, 80, 26, "#ffd23f", "center");
       T(ctx, "Draw a fighter. The forge brings it to life.", cx, 125, 11, "#fff", "center");
       T(ctx, "Fight your way up the ladder of " + (roster.length || 12) + " opponents!", cx, 141, 11, "#fff", "center");
-      T(ctx, "Arrows: move / jump (flyers: fly)   A S D: attacks", cx, 170, 10, "#ffd23f", "center");
+      T(ctx, "Arrows: move  SPACE: jump (flyers: fly up)  A S D: attacks", cx, 170, 10, "#ffd23f", "center");
       blink("Press SPACE or click to start", 215);
       T(ctx, "M: sound " + (Game.Sound.isMuted() ? "OFF" : "ON"), cx, 262, 9, "#aaa", "center");
       if (Game.claudeOn) T(ctx, "Claude forge: ON", cx, 280, 9, "#5f5", "center");
@@ -206,7 +206,7 @@ var Game = window.Game || (window.Game = {});
       T(ctx, autoplay ? "ROUND " + round : "STAGE " + (stage + 1) + " - ROUND " + round, cx, 20, 14, "#ffd23f", "center");
       T(ctx, "VS", cx, 150, 20, "#fff", "center");
       if (!autoplay) {
-        T(ctx, "Arrows: move/jump  A S D: attacks", cx, 278, 9, "#ffd23f", "center");
+        T(ctx, "Arrows: move  SPACE: jump  A S D: attacks", cx, 278, 9, "#ffd23f", "center");
         blink("SPACE to fight!", 292);
       }
     } else if (state === "fight" || state === "roundEnd") {
